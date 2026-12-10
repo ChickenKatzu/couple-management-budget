@@ -1,0 +1,28 @@
+{
+  "expo": {
+    "name": "Keuangan Rumah Tangga",
+    "slug": "keuangan-app",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "android": {
+      "package": "com.keuangan.rumahtangga",
+      "versionCode": 1
+    },
+    "ios": {
+      "supportsTablet": true
+    },
+    "plugins": [
+      "@react-native-community/datetimepicker",
+      "expo-sharing"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "b2d0461b-038a-454f-965c-492df0be4e14"
+      }
+    }
+  }
+}
