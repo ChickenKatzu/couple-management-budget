@@ -23,10 +23,10 @@ import { loadTransactions } from "../storage";
 
 const screenWidth = Dimensions.get("window").width;
 
-export default function ReportScreen() {
+export default function ReportScreen({ navigation }) {
   const { budgets } = useBudgets();
   const [txs, setTxs] = useState([]);
-  const [chartType, setChartType] = useState("pie"); // 'pie' atau 'bar'
+  const [chartType, setChartType] = useState("pie");
 
   useFocusEffect(
     useCallback(() => {
@@ -34,7 +34,7 @@ export default function ReportScreen() {
     }, []),
   );
 
-  // 1. Olah Data untuk Pie Chart (Total Pengeluaran per Pos)
+  // 1. Olah Data Pengeluaran per Pos (Untuk Pie Chart & Top 5)
   const expensesByCategory = txs
     .filter((t) => t.type === "Pengeluaran")
     .reduce((acc, t) => {
@@ -44,47 +44,41 @@ export default function ReportScreen() {
       return acc;
     }, {});
 
-  const pieData = Object.keys(expensesByCategory)
-    .map((key, index) => {
-      const colorsList = [
-        "#0F766E",
-        "#DC2626",
-        "#2563EB",
-        "#F59E0B",
-        "#16A34A",
-        "#8B5CF6",
-      ];
-      return {
-        name: key.length > 12 ? key.substring(0, 12) + "..." : key,
-        population: expensesByCategory[key],
-        color: colorsList[index % colorsList.length],
-        legendFontColor: colors.text,
-        legendFontSize: 11,
-      };
-    })
-    .sort((a, b) => b.population - a.population)
-    .slice(0, 5); // Ambil 5 terbesar
+  const sortedExpenses = Object.keys(expensesByCategory)
+    .map((key) => ({ label: key, total: expensesByCategory[key] }))
+    .sort((a, b) => b.total - a.total);
 
-  // 2. Olah Data untuk Bar Chart (Pemasukan vs Pengeluaran 3 Bulan Terakhir)
-  // (Logika disederhanakan: mengambil 6 transaksi terakhir sebagai sampel)
+  const pieData = sortedExpenses.slice(0, 5).map((item, index) => {
+    const colorsList = ["#0F766E", "#DC2626", "#2563EB", "#F59E0B", "#16A34A"];
+    return {
+      name:
+        item.label.length > 12
+          ? item.label.substring(0, 12) + "..."
+          : item.label,
+      population: item.total,
+      color: colorsList[index % colorsList.length],
+      legendFontColor: colors.text,
+      legendFontSize: 11,
+    };
+  });
+
+  // 2. Olah Data untuk Bar Chart Tren
   const recentTxs = txs.slice(0, 6).reverse();
   const barData = {
-    labels: recentTxs.map((t) => t.date.slice(5, 10)), // Tampilkan tgl & bulan (MM-DD)
+    labels: recentTxs.map((t) => t.date.slice(5, 10)),
     datasets: [
       {
-        data: recentTxs.map((t) => t.amount / 1000000), // Dibagi 1jt agar grafik tidak kepanjangan
-        color: (opacity = 1) => `rgba(15, 118, 110, ${opacity})`, // Warna Primary
+        data: recentTxs.map((t) => t.amount / 1000000),
+        color: (opacity = 1) => `rgba(15, 118, 110, ${opacity})`,
       },
     ],
   };
 
-  // 3. Fungsi Export ke Excel
+  // 3. Fungsi Export Excel
   const handleExportExcel = async () => {
     try {
       if (txs.length === 0)
         return Alert.alert("Belum ada data untuk di-export");
-
-      // Siapkan data (terjemahkan key kategori menjadi label)
       const dataToExport = txs.map((t) => ({
         Tanggal: t.date,
         Siklus: t.period,
@@ -94,27 +88,18 @@ export default function ReportScreen() {
         Nominal: t.amount,
         Keterangan: t.note,
       }));
-
-      // Buat worksheet & workbook
       const ws = XLSX.utils.json_to_sheet(dataToExport);
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, "Transaksi");
-
-      // Convert ke Base64
       const wbout = XLSX.write(wb, { type: "base64", bookType: "xlsx" });
-
-      // Simpan ke HP
       const uri = FileSystem.cacheDirectory + "Laporan_Keuangan.xlsx";
       await FileSystem.writeAsStringAsync(uri, wbout, {
         encoding: FileSystem.EncodingType.Base64,
       });
-
-      // Buka menu Share (bisa kirim ke WA, Email, atau simpan ke File)
       await Sharing.shareAsync(uri, {
         mimeType:
           "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        dialogTitle: "Export Laporan Keuangan",
-        UTI: "com.microsoft.excel.xlsx",
+        dialogTitle: "Export Laporan",
       });
     } catch (error) {
       Alert.alert("Error", "Gagal export: " + error.message);
@@ -128,7 +113,6 @@ export default function ReportScreen() {
     >
       <Text style={styles.title}>Laporan & Analitik</Text>
 
-      {/* Tombol Toggle Chart */}
       <View style={styles.toggleRow}>
         <TouchableOpacity
           style={[styles.toggleBtn, chartType === "pie" && styles.toggleActive]}
@@ -137,7 +121,7 @@ export default function ReportScreen() {
           <Text
             style={[styles.toggleText, chartType === "pie" && styles.textWhite]}
           >
-            Pie (Pengeluaran)
+            Pie (Top Pengeluaran)
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
@@ -152,7 +136,6 @@ export default function ReportScreen() {
         </TouchableOpacity>
       </View>
 
-      {/* Render Chart */}
       <Card style={{ alignItems: "center", paddingHorizontal: 0 }}>
         {chartType === "pie" ? (
           pieData.length > 0 ? (
@@ -184,7 +167,47 @@ export default function ReportScreen() {
         )}
       </Card>
 
-      {/* Tombol Export Excel */}
+      {/* TOP 5 PENGELUARAN TERBESAR */}
+      <Text style={styles.sectionTitle}>Peringkat 5 Pengeluaran Terbanyak</Text>
+      {sortedExpenses.slice(0, 5).map((item, index) => (
+        <Card
+          key={item.label}
+          style={{ paddingVertical: spacing.md, marginBottom: spacing.sm }}
+        >
+          <View style={styles.rowBetween}>
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 10,
+                flex: 1,
+              }}
+            >
+              <Text
+                style={{
+                  fontSize: 16,
+                  fontWeight: "900",
+                  color: colors.primary,
+                }}
+              >
+                #{index + 1}
+              </Text>
+              <Text
+                style={{ fontSize: 14, fontWeight: "700", color: colors.text }}
+                numberOfLines={1}
+              >
+                {item.label}
+              </Text>
+            </View>
+            <Text
+              style={{ fontSize: 13, fontWeight: "800", color: colors.danger }}
+            >
+              {formatRp(item.total)}
+            </Text>
+          </View>
+        </Card>
+      ))}
+
       <TouchableOpacity style={styles.exportBtn} onPress={handleExportExcel}>
         <Ionicons name="download-outline" size={20} color="#fff" />
         <Text style={styles.exportText}>Export Semua Data ke Excel</Text>
@@ -193,7 +216,6 @@ export default function ReportScreen() {
   );
 }
 
-// Konfigurasi Warna Chart
 const chartConfig = {
   backgroundGradientFrom: "#fff",
   backgroundGradientTo: "#fff",
@@ -227,6 +249,18 @@ const styles = StyleSheet.create({
   },
   toggleText: { fontSize: 13, fontWeight: "700", color: colors.textMuted },
   textWhite: { color: "#fff" },
+  sectionTitle: {
+    fontSize: 15,
+    fontWeight: "700",
+    color: colors.text,
+    marginTop: spacing.lg,
+    marginBottom: spacing.sm,
+  },
+  rowBetween: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
   exportBtn: {
     marginTop: spacing.xl,
     backgroundColor: colors.income,

@@ -10,6 +10,7 @@ import {
   Alert,
   KeyboardAvoidingView,
   Platform,
+  ActivityIndicator,
 } from "react-native";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { Ionicons } from "@expo/vector-icons";
@@ -29,6 +30,7 @@ export default function AddTransactionScreen({ navigation }) {
   const [category, setCategory] = useState(null);
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
+  const [isLoading, setIsLoading] = useState(false); // State untuk loading
 
   const today = new Date();
   const [date, setDate] = useState(today);
@@ -42,10 +44,9 @@ export default function AddTransactionScreen({ navigation }) {
     return d.toLocaleDateString("id-ID", options);
   };
 
-  // FUNGSI YANG DIPERBARUI SESUAI STANDAR BARU
   const onDateChange = (event, selectedDate) => {
     if (Platform.OS === "android") {
-      setShowDatePicker(false); // Di Android, kalender langsung tutup setelah pilih
+      setShowDatePicker(false);
     }
     if (selectedDate) {
       setDate(selectedDate);
@@ -53,7 +54,7 @@ export default function AddTransactionScreen({ navigation }) {
   };
 
   const onDateDismiss = () => {
-    setShowDatePicker(false); // Fungsi saat kalender ditutup/batal
+    setShowDatePicker(false);
   };
 
   const onSubmit = async () => {
@@ -61,7 +62,9 @@ export default function AddTransactionScreen({ navigation }) {
     if (!amount || Number(amount) <= 0)
       return Alert.alert("Nominal harus lebih dari 0");
 
-    await saveTransaction({
+    setIsLoading(true); // Mulai loading
+
+    const success = await saveTransaction({
       type,
       category: category.key,
       amount: Number(amount),
@@ -71,14 +74,23 @@ export default function AddTransactionScreen({ navigation }) {
       pic: currentUser,
     });
 
-    setAmount("");
-    setNote("");
-    setCategory(null);
-    setDate(today);
+    setIsLoading(false); // Hentikan loading
 
-    Alert.alert("Berhasil", `Transaksi tersimpan oleh ${currentUser}`, [
-      { text: "OK", onPress: () => navigation.navigate("Dashboard") },
-    ]);
+    if (success) {
+      setAmount("");
+      setNote("");
+      setCategory(null);
+      setDate(today);
+
+      Alert.alert("Berhasil", `Transaksi tersimpan oleh ${currentUser}`, [
+        { text: "OK", onPress: () => navigation.navigate("Dashboard") },
+      ]);
+    } else {
+      Alert.alert(
+        "Gagal",
+        "Terjadi kesalahan saat menyimpan ke server. Periksa koneksi internet.",
+      );
+    }
   };
 
   return (
@@ -130,7 +142,6 @@ export default function AddTransactionScreen({ navigation }) {
           </Text>
         </Text>
 
-        {/* UPDATE PEMANGGILAN DATETIMEPICKER */}
         {showDatePicker && (
           <View>
             {Platform.OS === "ios" && (
@@ -149,8 +160,8 @@ export default function AddTransactionScreen({ navigation }) {
                   value={date}
                   mode="date"
                   display="inline"
-                  onValueChange={onDateChange} // Ganti onChange jadi onValueChange
-                  onDismiss={onDateDismiss} // Tambahkan onDismiss
+                  onValueChange={onDateChange}
+                  onDismiss={onDateDismiss}
                 />
               </View>
             )}
@@ -160,8 +171,8 @@ export default function AddTransactionScreen({ navigation }) {
                 value={date}
                 mode="date"
                 display="default"
-                onValueChange={onDateChange} // Ganti onChange jadi onValueChange
-                onDismiss={onDateDismiss} // Tambahkan onDismiss
+                onValueChange={onDateChange}
+                onDismiss={onDateDismiss}
               />
             )}
           </View>
@@ -198,10 +209,19 @@ export default function AddTransactionScreen({ navigation }) {
           placeholder="mis. belanja mingguan pasar"
         />
 
-        <TouchableOpacity style={styles.submit} onPress={onSubmit}>
-          <Text style={styles.submitText}>
-            Simpan Transaksi (oleh {currentUser})
-          </Text>
+        {/* TOMBOL SIMPAN DENGAN LOADING */}
+        <TouchableOpacity
+          style={styles.submit}
+          onPress={onSubmit}
+          disabled={isLoading}
+        >
+          {isLoading ? (
+            <ActivityIndicator color="#fff" />
+          ) : (
+            <Text style={styles.submitText}>
+              Simpan Transaksi (oleh {currentUser})
+            </Text>
+          )}
         </TouchableOpacity>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -265,6 +285,8 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     borderRadius: radius.md,
     alignItems: "center",
+    justifyContent: "center",
+    height: 54, // Tinggi dikunci agar tidak goyang saat loading
   },
   submitText: { color: "#fff", fontSize: 15, fontWeight: "700" },
   dateInput: {

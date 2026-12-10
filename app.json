@@ -4,25 +4,21 @@
     "slug": "keuangan-app",
     "version": "1.0.0",
     "orientation": "portrait",
+    "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "assetBundlePatterns": [
-      "**/*"
-    ],
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0F766E"
+    },
+    "assetBundlePatterns": ["**/*"],
     "android": {
       "package": "com.keuangan.rumahtangga",
-      "versionCode": 1
+      "versionCode": 1,
+      "permissions": ["INTERNET"]
     },
     "ios": {
       "supportsTablet": true
-    },
-    "plugins": [
-      "@react-native-community/datetimepicker",
-      "expo-sharing"
-    ],
-    "extra": {
-      "eas": {
-        "projectId": "b2d0461b-038a-454f-965c-492df0be4e14"
-      }
     }
   }
 }

@@ -9,10 +9,11 @@ import {
   Alert,
   ScrollView,
 } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { colors, spacing, radius } from "../theme";
 import { useSettings } from "../context/SettingsContext";
 
-export default function SettingsScreen() {
+export default function SettingsScreen({ navigation }) {
   const { tglGajiIstri, tglGajiSuami, saveSettings } = useSettings();
   const [istri, setIstri] = useState(String(tglGajiIstri));
   const [suami, setSuami] = useState(String(tglGajiSuami));
@@ -24,10 +25,7 @@ export default function SettingsScreen() {
       return Alert.alert("Error", "Tanggal harus antara 1 sampai 31");
     }
     saveSettings(i, s);
-    Alert.alert(
-      "Berhasil",
-      "Tanggal gaji diperbarui. Siklus transaksi akan menyesuaikan otomatis.",
-    );
+    Alert.alert("Berhasil", "Tanggal gaji diperbarui.");
   };
 
   return (
@@ -35,7 +33,46 @@ export default function SettingsScreen() {
       style={styles.container}
       contentContainerStyle={{ padding: spacing.lg }}
     >
-      <Text style={styles.title}>Pengaturan Siklus Gaji</Text>
+      {/* MENU NAVIGASI TAMBAHAN */}
+      <Text style={styles.sectionTitle}>Menu Keuangan</Text>
+
+      <TouchableOpacity
+        style={styles.menuItem}
+        onPress={() => navigation.navigate("PosAnggaran")}
+      >
+        <View style={styles.menuIcon}>
+          <Ionicons name="pie-chart" size={20} color={colors.primary} />
+        </View>
+        <Text style={styles.menuText}>Pos Anggaran</Text>
+        <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
+      </TouchableOpacity>
+
+      <TouchableOpacity
+        style={styles.menuItem}
+        onPress={() => navigation.navigate("KelolaPos")}
+      >
+        <View style={styles.menuIcon}>
+          <Ionicons name="settings" size={20} color={colors.primary} />
+        </View>
+        <Text style={styles.menuText}>Kelola Pos Anggaran</Text>
+        <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
+      </TouchableOpacity>
+
+      <TouchableOpacity
+        style={styles.menuItem}
+        onPress={() => navigation.navigate("AlurGaji")}
+      >
+        <View style={styles.menuIcon}>
+          <Ionicons name="wallet" size={20} color={colors.primary} />
+        </View>
+        <Text style={styles.menuText}>Alur Pembagian Gaji</Text>
+        <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
+      </TouchableOpacity>
+
+      {/* PENGATURAN SIKLUS GAJI */}
+      <Text style={[styles.sectionTitle, { marginTop: spacing.xl }]}>
+        Siklus Tanggal Gaji
+      </Text>
       <Text style={styles.sub}>
         Ubah tanggal ini jika kamu pindah kerja atau gajian di tanggal berbeda.
       </Text>
@@ -71,13 +108,33 @@ export default function SettingsScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
-  title: {
-    fontSize: 20,
+  sectionTitle: {
+    fontSize: 16,
     fontWeight: "800",
     color: colors.text,
-    marginBottom: 4,
+    marginBottom: spacing.md,
   },
   sub: { fontSize: 12, color: colors.textMuted, marginBottom: spacing.lg },
+  menuItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: colors.card,
+    padding: spacing.md,
+    borderRadius: radius.md,
+    marginBottom: spacing.sm,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  menuIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: "#F0FDFA",
+    justifyContent: "center",
+    alignItems: "center",
+    marginRight: spacing.md,
+  },
+  menuText: { flex: 1, fontSize: 14, fontWeight: "600", color: colors.text },
   card: {
     backgroundColor: colors.card,
     borderRadius: radius.lg,

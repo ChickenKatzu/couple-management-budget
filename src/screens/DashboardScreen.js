@@ -1,17 +1,25 @@
 // src/screens/DashboardScreen.js
 import React, { useCallback, useState } from "react";
-import { View, Text, ScrollView, StyleSheet } from "react-native";
+import {
+  View,
+  Text,
+  ScrollView,
+  StyleSheet,
+  ActivityIndicator,
+  TouchableOpacity,
+} from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
+import { Ionicons } from "@expo/vector-icons";
 import Card from "../components/Card";
 import ProgressBar from "../components/ProgressBar";
-import PeriodSelector from "../components/PeriodSelector"; // IMPORT KOMPONEN BARU
+import PeriodSelector from "../components/PeriodSelector";
 import { colors, spacing, radius, formatRp } from "../theme";
 import { getPeriodKey, buildPeriods } from "../constants";
 import { useBudgets } from "../context/BudgetContext";
 import { useSettings } from "../context/SettingsContext";
 import { loadTransactions } from "../storage";
 
-export default function DashboardScreen() {
+export default function DashboardScreen({ navigation }) {
   const { tglGajiIstri } = useSettings();
   const {
     budgets: BUDGETS,
@@ -21,6 +29,7 @@ export default function DashboardScreen() {
   } = useBudgets();
 
   const [txs, setTxs] = useState([]);
+  const [isFetching, setIsFetching] = useState(true);
   const [period, setPeriod] = useState(
     getPeriodKey(new Date().toISOString(), tglGajiIstri),
   );
@@ -28,12 +37,15 @@ export default function DashboardScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      loadTransactions().then(setTxs);
+      setIsFetching(true);
+      loadTransactions().then((data) => {
+        setTxs(data);
+        setIsFetching(false);
+      });
     }, []),
   );
 
   const filtered = txs.filter((t) => t.period === period);
-
   const totalIncome = filtered
     .filter((t) => t.type === "Pemasukan")
     .reduce((s, t) => s + Number(t.amount), 0);
@@ -44,7 +56,6 @@ export default function DashboardScreen() {
     .filter((t) => t.type === "Tabungan")
     .reduce((s, t) => s + Number(t.amount), 0);
 
-  // Logika Saldo Berjalan (Rolling Balance)
   const currentPeriodIdx = periods.findIndex((p) => p.key === period);
   const totalSaldoSampaiSekarang = txs
     .filter((t) => {
@@ -70,12 +81,20 @@ export default function DashboardScreen() {
   const overallPercent =
     TOTAL_BUDGET > 0 ? (totalExpense + totalSaving) / TOTAL_BUDGET : 0;
 
+  if (isFetching) {
+    return (
+      <View style={styles.loadingContainer}>
+        <ActivityIndicator size="large" color={colors.primary} />
+        <Text style={styles.loadingText}>Menyinkronkan data...</Text>
+      </View>
+    );
+  }
+
   return (
     <ScrollView
       style={styles.container}
       contentContainerStyle={{ padding: spacing.lg, paddingBottom: 40 }}
     >
-      {/* MENGGUNAKAN KOMPONEN PERIOD SELECTOR */}
       <Text style={styles.label}>Pilih Siklus Bulan</Text>
       <PeriodSelector
         currentPeriod={period}
@@ -83,9 +102,24 @@ export default function DashboardScreen() {
         onChangePeriod={setPeriod}
       />
 
-      {/* Kartu Sisa Kas (Rolling Balance) */}
       <View style={styles.heroCard}>
-        <Text style={styles.heroLabel}>Total Saldo Kas (s/d {period})</Text>
+        <View
+          style={{
+            flexDirection: "row",
+            justifyContent: "space-between",
+            alignItems: "center",
+          }}
+        >
+          <Text style={styles.heroLabel}>Total Saldo Kas (s/d {period})</Text>
+          {/* TOMBOL KE HISTORY KESELURUHAN */}
+          <TouchableOpacity
+            onPress={() => navigation.navigate("Riwayat")}
+            style={styles.historyBtn}
+          >
+            <Text style={styles.historyBtnText}>Lihat Semua</Text>
+            <Ionicons name="arrow-forward" size={12} color="#fff" />
+          </TouchableOpacity>
+        </View>
         <Text style={styles.heroValue}>
           {formatRp(totalSaldoSampaiSekarang)}
         </Text>
@@ -126,7 +160,9 @@ export default function DashboardScreen() {
         </View>
       </Card>
 
-      <Text style={styles.sectionTitle}>Evaluasi Pos Anggaran</Text>
+      <Text style={styles.sectionTitle}>
+        Evaluasi Pos Anggaran (Klik untuk Detail)
+      </Text>
       {BUDGETS.map((b) => {
         const used = usedByBudget(b.key);
         const pct = b.budget > 0 ? used / b.budget : 0;
@@ -141,21 +177,43 @@ export default function DashboardScreen() {
         }
 
         return (
-          <Card key={b.key} style={{ paddingVertical: spacing.md }}>
-            <View style={styles.rowBetween}>
-              <Text style={styles.itemLabel} numberOfLines={1}>
-                {b.label}
-              </Text>
-              <Text style={[styles.statusText, { color: statusColor }]}>
-                {status}
-              </Text>
-            </View>
-            <View style={[styles.rowBetween, { marginTop: 4 }]}>
-              <Text style={styles.subMuted}>{formatRp(used)} terpakai</Text>
-              <Text style={styles.subMuted}>dari {formatRp(b.budget)}</Text>
-            </View>
-            <ProgressBar percent={pct} />
-          </Card>
+          // KOTAK INI SEKARANG BISA DIKLIK
+          <TouchableOpacity
+            key={b.key}
+            activeOpacity={0.7}
+            onPress={() =>
+              navigation.navigate("PosDetail", {
+                posKey: b.key,
+                posLabel: b.label,
+                period,
+              })
+            }
+          >
+            <Card style={{ paddingVertical: spacing.md }}>
+              <View style={styles.rowBetween}>
+                <Text style={styles.itemLabel} numberOfLines={1}>
+                  {b.label}
+                </Text>
+                <View
+                  style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
+                >
+                  <Text style={[styles.statusText, { color: statusColor }]}>
+                    {status}
+                  </Text>
+                  <Ionicons
+                    name="chevron-forward"
+                    size={14}
+                    color={colors.textMuted}
+                  />
+                </View>
+              </View>
+              <View style={[styles.rowBetween, { marginTop: 4 }]}>
+                <Text style={styles.subMuted}>{formatRp(used)} terpakai</Text>
+                <Text style={styles.subMuted}>dari {formatRp(b.budget)}</Text>
+              </View>
+              <ProgressBar percent={pct} />
+            </Card>
+          </TouchableOpacity>
         );
       })}
     </ScrollView>
@@ -164,6 +222,13 @@ export default function DashboardScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    backgroundColor: colors.bg,
+  },
+  loadingText: { marginTop: 10, color: colors.textMuted, fontWeight: "600" },
   label: {
     fontSize: 12,
     color: colors.textMuted,
@@ -181,6 +246,16 @@ const styles = StyleSheet.create({
   heroRow: { flexDirection: "row", marginTop: spacing.lg },
   heroSubLabel: { color: "#CCFBF1", fontSize: 10 },
   heroSubValue: { fontSize: 13, fontWeight: "700", marginTop: 2 },
+  historyBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "rgba(255,255,255,0.2)",
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 10,
+    gap: 4,
+  },
+  historyBtnText: { color: "#fff", fontSize: 10, fontWeight: "700" },
   sectionTitle: {
     fontSize: 15,
     fontWeight: "700",
