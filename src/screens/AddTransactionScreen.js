@@ -30,7 +30,7 @@ export default function AddTransactionScreen({ navigation }) {
   const [category, setCategory] = useState(null);
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
-  const [isLoading, setIsLoading] = useState(false); // State untuk loading
+  const [isLoading, setIsLoading] = useState(false);
 
   const today = new Date();
   const [date, setDate] = useState(today);
@@ -62,7 +62,7 @@ export default function AddTransactionScreen({ navigation }) {
     if (!amount || Number(amount) <= 0)
       return Alert.alert("Nominal harus lebih dari 0");
 
-    setIsLoading(true); // Mulai loading
+    setIsLoading(true);
 
     const success = await saveTransaction({
       type,
@@ -74,7 +74,7 @@ export default function AddTransactionScreen({ navigation }) {
       pic: currentUser,
     });
 
-    setIsLoading(false); // Hentikan loading
+    setIsLoading(false);
 
     if (success) {
       setAmount("");
@@ -94,13 +94,16 @@ export default function AddTransactionScreen({ navigation }) {
   };
 
   return (
+    // PERBAIKAN: Behavior diubah khusus untuk Android
     <KeyboardAvoidingView
       style={{ flex: 1 }}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
+      keyboardVerticalOffset={Platform.OS === "ios" ? 90 : 0}
     >
       <ScrollView
         style={styles.container}
-        contentContainerStyle={{ padding: spacing.lg, paddingBottom: 40 }}
+        contentContainerStyle={{ padding: spacing.lg, paddingBottom: 100 }} // Padding bawah diperbesar
+        keyboardShouldPersistTaps="handled" // Agar bisa langsung klik tombol saat keyboard muncul
       >
         <Text style={styles.title}>Catat Transaksi</Text>
 
@@ -209,7 +212,6 @@ export default function AddTransactionScreen({ navigation }) {
           placeholder="mis. belanja mingguan pasar"
         />
 
-        {/* TOMBOL SIMPAN DENGAN LOADING */}
         <TouchableOpacity
           style={styles.submit}
           onPress={onSubmit}
@@ -286,7 +288,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     alignItems: "center",
     justifyContent: "center",
-    height: 54, // Tinggi dikunci agar tidak goyang saat loading
+    height: 54,
   },
   submitText: { color: "#fff", fontSize: 15, fontWeight: "700" },
   dateInput: {
