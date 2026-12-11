@@ -56,8 +56,8 @@ export default function ManageBudgetScreen() {
       budget: Number(budget),
       source: source?.trim() || item.source,
     };
-    if (type === "Pemasukan") await updateIncome(item.key, patch);
-    else await updateBudget(item.key, patch);
+    if (type === "Pemasukan") await updateIncome(item.id, patch);
+    else await updateBudget(item.id, patch);
     setEditing(null);
   };
 

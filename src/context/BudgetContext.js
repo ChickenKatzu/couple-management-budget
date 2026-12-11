@@ -1,3 +1,4 @@
+// src/context/BudgetContext.js
 import React, {
   createContext,
   useContext,
@@ -5,149 +6,139 @@ import React, {
   useEffect,
   useCallback,
 } from "react";
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import { db } from "../firebase";
+import {
+  collection,
+  onSnapshot,
+  addDoc,
+  updateDoc,
+  deleteDoc,
+  doc,
+  getDocs,
+  writeBatch,
+} from "firebase/firestore";
 import {
   BUDGETS as DEFAULT_BUDGETS,
   INCOME_SOURCES as DEFAULT_INCOME,
 } from "../constants";
 
-const KEY_BUDGET = "@custom_budgets";
-const KEY_INCOME = "@custom_incomes";
-
 const BudgetContext = createContext();
 
+const BUDGET_COLLECTION = "budgets";
+const INCOME_COLLECTION = "incomes";
+
 export function BudgetProvider({ children }) {
-  const [budgets, setBudgets] = useState(DEFAULT_BUDGETS);
-  const [incomes, setIncomes] = useState(DEFAULT_INCOME);
+  const [budgets, setBudgets] = useState([]);
+  const [incomes, setIncomes] = useState([]);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    (async () => {
+    let isMounted = true;
+
+    const initializeData = async () => {
       try {
-        const [b, i] = await Promise.all([
-          AsyncStorage.getItem(KEY_BUDGET),
-          AsyncStorage.getItem(KEY_INCOME),
-        ]);
-        if (b) setBudgets(JSON.parse(b));
-        if (i) setIncomes(JSON.parse(i));
-      } catch (e) {
-        // fallback ke default
-      } finally {
-        setReady(true);
+        const bSnapshot = await getDocs(collection(db, BUDGET_COLLECTION));
+        // HANYA jalankan jika benar-benar kosong
+        if (bSnapshot.empty) {
+          console.log("Inisialisasi data default ke Firebase...");
+          const batch = writeBatch(db);
+          DEFAULT_BUDGETS.forEach((b) => {
+            const newDoc = doc(collection(db, BUDGET_COLLECTION));
+            batch.set(newDoc, b);
+          });
+          DEFAULT_INCOME.forEach((i) => {
+            const newDoc = doc(collection(db, INCOME_COLLECTION));
+            batch.set(newDoc, i);
+          });
+          await batch.commit();
+        }
+      } catch (error) {
+        console.error("Gagal inisialisasi data:", error);
       }
-    })();
+    };
+
+    initializeData();
+
+    // Listener real-time
+    const unsubBudgets = onSnapshot(
+      collection(db, BUDGET_COLLECTION),
+      (snapshot) => {
+        if (isMounted) {
+          const data = snapshot.docs.map((doc) => ({
+            id: doc.id,
+            ...doc.data(),
+          }));
+          setBudgets(data.sort((a, b) => a.label.localeCompare(b.label)));
+        }
+      },
+    );
+
+    const unsubIncomes = onSnapshot(
+      collection(db, INCOME_COLLECTION),
+      (snapshot) => {
+        if (isMounted) {
+          const data = snapshot.docs.map((doc) => ({
+            id: doc.id,
+            ...doc.data(),
+          }));
+          setIncomes(data.sort((a, b) => a.label.localeCompare(b.label)));
+          setReady(true);
+        }
+      },
+    );
+
+    return () => {
+      isMounted = false;
+      unsubBudgets();
+      unsubIncomes();
+    };
   }, []);
 
-  const persist = async (b, i) => {
-    await Promise.all([
-      AsyncStorage.setItem(KEY_BUDGET, JSON.stringify(b)),
-      AsyncStorage.setItem(KEY_INCOME, JSON.stringify(i)),
-    ]);
-  };
+  const addBudget = useCallback(async (item) => {
+    // Pastikan item tidak memiliki 'id' bawaan agar Firebase membuatkan ID baru
+    const { id, ...newItem } = item;
+    await addDoc(collection(db, BUDGET_COLLECTION), newItem);
+  }, []);
 
-  const addBudget = useCallback(
-    async (item) => {
-      setBudgets((prev) => {
-        const next = [
-          ...prev,
-          { ...item, key: item.key || `custom_${Date.now()}` },
-        ];
-        persist(next, incomes);
-        return next;
-      });
-    },
-    [incomes],
-  );
+  const updateBudget = useCallback(async (id, patch) => {
+    const docRef = doc(db, BUDGET_COLLECTION, id);
+    await updateDoc(docRef, patch);
+  }, []);
 
-  const updateBudget = useCallback(
-    async (key, patch) => {
-      setBudgets((prev) => {
-        const next = prev.map((b) => (b.key === key ? { ...b, ...patch } : b));
-        persist(next, incomes);
-        return next;
-      });
-    },
-    [incomes],
-  );
+  const deleteBudget = useCallback(async (id) => {
+    const docRef = doc(db, BUDGET_COLLECTION, id);
+    await deleteDoc(docRef);
+  }, []);
 
-  const deleteBudget = useCallback(
-    async (key) => {
-      setBudgets((prev) => {
-        const next = prev.filter((b) => b.key !== key);
-        persist(next, incomes);
-        return next;
-      });
-    },
-    [incomes],
-  );
+  const addIncome = useCallback(async (item) => {
+    const { id, ...newItem } = item;
+    await addDoc(collection(db, INCOME_COLLECTION), newItem);
+  }, []);
 
-  const addIncome = useCallback(
-    async (item) => {
-      setIncomes((prev) => {
-        const next = [
-          ...prev,
-          { ...item, key: item.key || `income_${Date.now()}` },
-        ];
-        persist(budgets, next);
-        return next;
-      });
-    },
-    [budgets],
-  );
+  const updateIncome = useCallback(async (id, patch) => {
+    const docRef = doc(db, INCOME_COLLECTION, id);
+    await updateDoc(docRef, patch);
+  }, []);
 
-  const updateIncome = useCallback(
-    async (key, patch) => {
-      setIncomes((prev) => {
-        const next = prev.map((i) => (i.key === key ? { ...i, ...patch } : i));
-        persist(budgets, next);
-        return next;
-      });
-    },
-    [budgets],
-  );
-
-  const deleteIncome = useCallback(
-    async (key) => {
-      setIncomes((prev) => {
-        const next = prev.filter((i) => i.key !== key);
-        persist(budgets, next);
-        return next;
-      });
-    },
-    [budgets],
-  );
-
-  const resetToDefault = useCallback(async () => {
-    setBudgets(DEFAULT_BUDGETS);
-    setIncomes(DEFAULT_INCOME);
-    await AsyncStorage.multiRemove([KEY_BUDGET, KEY_INCOME]);
+  const deleteIncome = useCallback(async (id) => {
+    const docRef = doc(db, INCOME_COLLECTION, id);
+    await deleteDoc(docRef);
   }, []);
 
   const labelOf = useCallback(
     (key) => {
-      const b = budgets.find((x) => x.key === key);
+      // Cari berdasarkan ID Firebase ATAU key lama (untuk jaga-jaga transaksi lama)
+      const b = budgets.find((x) => x.id === key || x.key === key);
       if (b) return b.label;
-      const i = incomes.find((x) => x.key === key);
+      const i = incomes.find((x) => x.id === key || x.key === key);
       if (i) return i.label;
       return key;
     },
     [budgets, incomes],
   );
 
-  //   const totalBudget = budgets.reduce((s, b) => s + Number(b.budget || 0), 0);
-  //   const totalIncome = incomes.reduce((s, i) => s + Number(i.budget || 0), 0);
-
-  const safeBudgets = Array.isArray(budgets) ? budgets : [];
-  const safeIncomes = Array.isArray(incomes) ? incomes : [];
-
-  const totalBudget = safeBudgets.reduce(
-    (s, b) => s + Number(b.budget || 0),
-    0,
-  );
-  const totalIncome = safeIncomes.reduce(
-    (s, i) => s + Number(i.budget || 0),
-    0,
-  );
+  const totalBudget = budgets.reduce((s, b) => s + Number(b.budget || 0), 0);
+  const totalIncome = incomes.reduce((s, i) => s + Number(i.budget || 0), 0);
 
   return (
     <BudgetContext.Provider
@@ -161,7 +152,6 @@ export function BudgetProvider({ children }) {
         addIncome,
         updateIncome,
         deleteIncome,
-        resetToDefault,
         labelOf,
         totalBudget,
         totalIncome,

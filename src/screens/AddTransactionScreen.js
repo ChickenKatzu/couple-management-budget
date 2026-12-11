@@ -66,7 +66,7 @@ export default function AddTransactionScreen({ navigation }) {
 
     const success = await saveTransaction({
       type,
-      category: category.key,
+      category: category.id,
       amount: Number(amount),
       note: note.trim(),
       period: predictedPeriod,
