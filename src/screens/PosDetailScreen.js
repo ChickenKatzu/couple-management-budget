@@ -1,15 +1,7 @@
 // src/screens/PosDetailScreen.js
 import React, { useState, useCallback } from "react";
-import {
-  View,
-  Text,
-  ScrollView,
-  StyleSheet,
-  TouchableOpacity,
-  Dimensions,
-} from "react-native";
+import { View, Text, ScrollView, StyleSheet, Dimensions } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
-import { Ionicons } from "@expo/vector-icons";
 import { BarChart } from "react-native-chart-kit";
 import Card from "../components/Card";
 import ProgressBar from "../components/ProgressBar";
@@ -19,12 +11,11 @@ import { useBudgets } from "../context/BudgetContext";
 
 const screenWidth = Dimensions.get("window").width;
 
-export default function PosDetailScreen({ route, navigation }) {
-  const { posKey, posLabel, period } = route.params; // Data dikirim dari Dashboard
+export default function PosDetailScreen({ route }) {
+  const { posKey, posLabel, period } = route.params;
   const { budgets } = useBudgets();
 
   const [txs, setTxs] = useState([]);
-  const posData = budgets.find((b) => b.key === posKey);
 
   useFocusEffect(
     useCallback(() => {
@@ -32,26 +23,41 @@ export default function PosDetailScreen({ route, navigation }) {
     }, []),
   );
 
-  // Filter transaksi khusus untuk pos ini DAN periode ini
+  const posData = budgets.find((b) => b.id === posKey || b.key === posKey);
+
   const filteredTxs = txs.filter(
     (t) => t.category === posKey && t.period === period,
   );
 
   const totalUsed = filteredTxs.reduce((sum, t) => sum + Number(t.amount), 0);
-  const pct = posData?.budget > 0 ? totalUsed / posData.budget : 0;
-  const sisa = (posData?.budget || 0) - totalUsed;
+  const budgetAmount = posData?.budget || 0;
+  const pct = budgetAmount > 0 ? totalUsed / budgetAmount : 0;
+  const sisa = budgetAmount - totalUsed;
 
-  // Olah data untuk grafik (dikelompokkan berdasarkan tanggal)
-  // Kita ambil maksimal 7 transaksi terakhir agar grafik tidak sesak
   const chartData = filteredTxs.slice(0, 7).reverse();
+
+  // Kita tetap membagi dengan 1000 agar grafik tidak terlalu tinggi,
+  // tapi kita akan format labelnya secara kustom
   const barData = {
-    labels: chartData.map((t) => t.date.slice(8, 10)), // Ambil tanggal (DD)
+    labels: chartData.map((t) => t.date.slice(8, 10)),
     datasets: [
       {
-        data: chartData.map((t) => t.amount),
-        color: (opacity = 1) => `rgba(15, 118, 110, ${opacity})`,
+        data: chartData.map((t) => t.amount / 1000 || 0.1),
       },
     ],
+  };
+
+  // 🛠️ FUNGSI KUSTOM UNTUK FORMAT SUMBU Y
+  const formatYLabel = (value) => {
+    const num = Number(value);
+    if (num === 0) return "0";
+
+    // Jika 1000 ke atas, ubah jadi Juta (jt)
+    if (num >= 1000) {
+      return (num / 1000).toFixed(2).replace(/\.?0+$/, "") + "jt";
+    }
+    // Jika di bawah 1000, tampilkan sebagai Ribu (rb)
+    return num + "rb";
   };
 
   return (
@@ -83,7 +89,7 @@ export default function PosDetailScreen({ route, navigation }) {
         </View>
         <ProgressBar percent={pct} />
         <Text style={styles.subMuted}>
-          Dari total anggaran {formatRp(posData?.budget || 0)}
+          Dari total anggaran {formatRp(budgetAmount)}
         </Text>
       </Card>
 
@@ -101,10 +107,14 @@ export default function PosDetailScreen({ route, navigation }) {
           <BarChart
             data={barData}
             width={screenWidth - 40}
-            height={200}
-            yAxisLabel="Rp"
-            yAxisSuffix=""
-            chartConfig={chartConfig}
+            height={220}
+            yAxisLabel=""
+            fromZero={true}
+            showValuesOnTopOfBars={true}
+            chartConfig={{
+              ...chartConfig,
+              formatYLabel: formatYLabel, // <--- GUNAKAN FUNGSI KUSTOM DI SINI
+            }}
             style={{ marginTop: 10, borderRadius: 16 }}
           />
         </Card>
@@ -141,6 +151,11 @@ const chartConfig = {
   labelColor: (opacity = 1) => `rgba(100, 116, 139, ${opacity})`,
   strokeWidth: 2,
   barPercentage: 0.6,
+  decimalPlaces: 0,
+  propsForBackgroundLines: {
+    strokeDasharray: "",
+    stroke: "#E2E8F0",
+  },
 };
 
 const styles = StyleSheet.create({

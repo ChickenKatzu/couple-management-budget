@@ -19,8 +19,10 @@ export default function ManageBudgetScreen() {
   const {
     budgets,
     incomes,
+    addBudget,
     updateBudget,
     deleteBudget,
+    addIncome,
     updateIncome,
     deleteIncome,
     totalBudget,
@@ -28,7 +30,15 @@ export default function ManageBudgetScreen() {
   } = useBudgets();
 
   const [tab, setTab] = useState("Pengeluaran");
+
+  // State untuk Edit
   const [editing, setEditing] = useState(null);
+
+  // State untuk Tambah Baru
+  const [adding, setAdding] = useState(false);
+  const [newLabel, setNewLabel] = useState("");
+  const [newBudget, setNewBudget] = useState("");
+  const [newSource, setNewSource] = useState("");
 
   const list = tab === "Pemasukan" ? incomes : budgets;
   const total = tab === "Pemasukan" ? totalIncome : totalBudget;
@@ -39,7 +49,6 @@ export default function ManageBudgetScreen() {
       {
         text: "Hapus",
         style: "destructive",
-        // PASTIKAN MENGGUNAKAN item.id
         onPress: () =>
           type === "Pemasukan" ? deleteIncome(item.id) : deleteBudget(item.id),
       },
@@ -60,17 +69,39 @@ export default function ManageBudgetScreen() {
       source: source?.trim() || item.source,
     };
 
-    // PASTIKAN MENGGUNAKAN item.id
     if (type === "Pemasukan") await updateIncome(item.id, patch);
     else await updateBudget(item.id, patch);
 
     setEditing(null);
   };
 
+  // FUNGSI UNTUK MENYIMPAN POS BARU
+  const handleAddNew = async () => {
+    if (!newLabel.trim()) return Alert.alert("Nama pos wajib diisi");
+    if (!newBudget || Number(newBudget) <= 0)
+      return Alert.alert("Anggaran harus > 0");
+
+    const payload = {
+      label: newLabel.trim(),
+      budget: Number(newBudget),
+      source: tab === "Pemasukan" ? "Manual" : newSource.trim() || "Manual",
+      note: "Dibuat dari Kelola Pos",
+    };
+
+    if (tab === "Pemasukan") await addIncome(payload);
+    else await addBudget(payload);
+
+    setNewLabel("");
+    setNewBudget("");
+    setNewSource("");
+    setAdding(false);
+    Alert.alert("Berhasil", "Pos baru berhasil ditambahkan.");
+  };
+
   return (
     <ScrollView
       style={styles.container}
-      contentContainerStyle={{ padding: spacing.lg, paddingBottom: 40 }}
+      contentContainerStyle={{ padding: spacing.lg, paddingBottom: 100 }}
     >
       <Text style={styles.title}>Kelola Pos</Text>
       <Text style={styles.sub}>
@@ -100,7 +131,6 @@ export default function ManageBudgetScreen() {
       </Card>
 
       {list.map((item) => (
-        // PASTIKAN KEY MENGGUNAKAN item.id
         <Card key={item.id || item.key} style={{ paddingVertical: spacing.md }}>
           <View style={styles.rowBetween}>
             <Text style={styles.itemLabel} numberOfLines={1}>
@@ -140,6 +170,13 @@ export default function ManageBudgetScreen() {
         </Card>
       ))}
 
+      {/* TOMBOL TAMBAH POS BARU */}
+      <TouchableOpacity style={styles.addBtn} onPress={() => setAdding(true)}>
+        <Ionicons name="add-circle" size={20} color="#fff" />
+        <Text style={styles.addBtnText}>Tambah Pos Baru</Text>
+      </TouchableOpacity>
+
+      {/* MODAL EDIT (Yang lama) */}
       <Modal
         visible={!!editing}
         transparent
@@ -183,6 +220,57 @@ export default function ManageBudgetScreen() {
               </TouchableOpacity>
               <TouchableOpacity style={styles.formBtn} onPress={saveEdit}>
                 <Text style={styles.formBtnText}>Simpan</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* MODAL TAMBAH BARU */}
+      <Modal
+        visible={adding}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setAdding(false)}
+      >
+        <View style={styles.backdrop}>
+          <View style={styles.sheet}>
+            <Text style={styles.sheetTitle}>Tambah Pos Baru</Text>
+            <Text style={styles.formLabel}>Nama Pos</Text>
+            <TextInput
+              style={styles.input}
+              value={newLabel}
+              onChangeText={setNewLabel}
+              placeholder="mis. Cicilan Motor"
+            />
+            <Text style={styles.formLabel}>Anggaran / Bulan (Rp)</Text>
+            <TextInput
+              style={styles.input}
+              keyboardType="numeric"
+              value={newBudget}
+              onChangeText={(v) => setNewBudget(v.replace(/[^0-9]/g, ""))}
+              placeholder="0"
+            />
+            {tab !== "Pemasukan" && (
+              <>
+                <Text style={styles.formLabel}>Sumber Dana (Opsional)</Text>
+                <TextInput
+                  style={styles.input}
+                  value={newSource}
+                  onChangeText={setNewSource}
+                  placeholder="mis. Gaji Suami"
+                />
+              </>
+            )}
+            <View style={styles.formRow}>
+              <TouchableOpacity
+                style={[styles.formBtn, styles.formBtnGhost]}
+                onPress={() => setAdding(false)}
+              >
+                <Text style={styles.formBtnGhostText}>Batal</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.formBtn} onPress={handleAddNew}>
+                <Text style={styles.formBtnText}>Tambah</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -241,6 +329,20 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   actionText: { fontSize: 11, fontWeight: "700", color: colors.primary },
+
+  // Style untuk Tombol Tambah Baru
+  addBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    marginTop: spacing.lg,
+    backgroundColor: colors.primary,
+    paddingVertical: 16,
+    borderRadius: radius.md,
+  },
+  addBtnText: { color: "#fff", fontSize: 15, fontWeight: "700" },
+
   backdrop: {
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.5)",

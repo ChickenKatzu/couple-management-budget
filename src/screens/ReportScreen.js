@@ -8,10 +8,11 @@ import {
   TouchableOpacity,
   Alert,
   Dimensions,
+  ActivityIndicator,
 } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
 import { PieChart, BarChart } from "react-native-chart-kit";
-import * as FileSystem from "expo-file-system";
+import { File, Paths } from "expo-file-system"; // <--- API FILE MODERN
 import * as Sharing from "expo-sharing";
 import * as XLSX from "xlsx";
 import { Ionicons } from "@expo/vector-icons";
@@ -23,10 +24,11 @@ import { loadTransactions } from "../storage";
 
 const screenWidth = Dimensions.get("window").width;
 
-export default function ReportScreen({ navigation }) {
+export default function ReportScreen() {
   const { budgets } = useBudgets();
   const [txs, setTxs] = useState([]);
   const [chartType, setChartType] = useState("pie");
+  const [isExporting, setIsExporting] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
@@ -34,16 +36,13 @@ export default function ReportScreen({ navigation }) {
     }, []),
   );
 
-  // 1. Olah Data Pengeluaran per Pos (Untuk Pie Chart & Top 5)
   const expensesByCategory = txs
     .filter((t) => t.type === "Pengeluaran")
     .reduce((acc, t) => {
-      // CARI LABEL BERDASARKAN ID ATAU KEY
       const budgetData = budgets.find(
         (b) => b.id === t.category || b.key === t.category,
       );
       const label = budgetData ? budgetData.label : "Lainnya";
-
       acc[label] = (acc[label] || 0) + Number(t.amount);
       return acc;
     }, {});
@@ -66,7 +65,6 @@ export default function ReportScreen({ navigation }) {
     };
   });
 
-  // 2. Olah Data untuk Bar Chart Tren
   const recentTxs = txs.slice(0, 6).reverse();
   const barData = {
     labels: recentTxs.map((t) => t.date.slice(5, 10)),
@@ -78,24 +76,22 @@ export default function ReportScreen({ navigation }) {
     ],
   };
 
-  // 3. Fungsi Export Excel (Pastikan juga menggunakan Label yang benar)
+  // FUNGSI EXPORT MENGGUNAKAN API MODERN
   const handleExportExcel = async () => {
-    try {
-      if (txs.length === 0)
-        return Alert.alert("Belum ada data untuk di-export");
+    if (txs.length === 0) return Alert.alert("Belum ada data untuk di-export");
 
+    setIsExporting(true);
+    try {
       const dataToExport = txs.map((t) => {
-        // Cari label kategori yang benar
         const budgetData = budgets.find(
           (b) => b.id === t.category || b.key === t.category,
         );
-
         return {
           Tanggal: t.date,
           Siklus: t.period,
           PIC: t.pic,
           Jenis: t.type,
-          Pos: budgetData ? budgetData.label : "Lainnya", // <-- PERBAIKAN DISINI
+          Pos: budgetData ? budgetData.label : "Lainnya",
           Nominal: t.amount,
           Keterangan: t.note,
         };
@@ -104,18 +100,31 @@ export default function ReportScreen({ navigation }) {
       const ws = XLSX.utils.json_to_sheet(dataToExport);
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, "Transaksi");
+
       const wbout = XLSX.write(wb, { type: "base64", bookType: "xlsx" });
-      const uri = FileSystem.cacheDirectory + "Laporan_Keuangan.xlsx";
-      await FileSystem.writeAsStringAsync(uri, wbout, {
-        encoding: FileSystem.EncodingType.Base64,
-      });
-      await Sharing.shareAsync(uri, {
-        mimeType:
-          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        dialogTitle: "Export Laporan",
-      });
+
+      // 🛠️ PERBAIKAN: Menggunakan Class File dan Paths yang baru
+      const file = new File(Paths.cache, "Laporan_Keuangan.xlsx");
+
+      // Tulis file ke storage
+      file.write(wbout, { encoding: "base64" });
+
+      // Buka menu Share
+      if (await Sharing.isAvailableAsync()) {
+        await Sharing.shareAsync(file.uri, {
+          mimeType:
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          dialogTitle: "Bagikan Laporan Excel",
+          UTI: "com.microsoft.excel.xlsx",
+        });
+      } else {
+        Alert.alert("Info", "Fitur berbagi tidak tersedia di perangkat ini.");
+      }
     } catch (error) {
-      Alert.alert("Error", "Gagal export: " + error.message);
+      console.error(error);
+      Alert.alert("Gagal Export", "Terjadi kesalahan: " + error.message);
+    } finally {
+      setIsExporting(false);
     }
   };
 
@@ -220,9 +229,19 @@ export default function ReportScreen({ navigation }) {
         </Card>
       ))}
 
-      <TouchableOpacity style={styles.exportBtn} onPress={handleExportExcel}>
-        <Ionicons name="download-outline" size={20} color="#fff" />
-        <Text style={styles.exportText}>Export Semua Data ke Excel</Text>
+      <TouchableOpacity
+        style={styles.exportBtn}
+        onPress={handleExportExcel}
+        disabled={isExporting}
+      >
+        {isExporting ? (
+          <ActivityIndicator color="#fff" />
+        ) : (
+          <>
+            <Ionicons name="download-outline" size={20} color="#fff" />
+            <Text style={styles.exportText}>Export Semua Data ke Excel</Text>
+          </>
+        )}
       </TouchableOpacity>
     </ScrollView>
   );
