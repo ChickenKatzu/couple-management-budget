@@ -4,7 +4,7 @@ import { View, Text, ScrollView, StyleSheet } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
 import Card from "../components/Card";
 import ProgressBar from "../components/ProgressBar";
-import PeriodSelector from "../components/PeriodSelector"; // IMPORT KOMPONEN BARU
+import PeriodSelector from "../components/PeriodSelector";
 import { colors, spacing, radius, formatRp } from "../theme";
 import { getPeriodKey, buildPeriods } from "../constants";
 import { useBudgets } from "../context/BudgetContext";
@@ -36,7 +36,6 @@ export default function BudgetScreen() {
     >
       <Text style={styles.title}>Pos Anggaran</Text>
 
-      {/* MENGGUNAKAN KOMPONEN PERIOD SELECTOR */}
       <PeriodSelector
         currentPeriod={period}
         periods={periods}
@@ -44,13 +43,15 @@ export default function BudgetScreen() {
       />
 
       {BUDGETS.map((b) => {
+        // 🛠️ PERBAIKAN: Cocokkan transaksi dengan b.id ATAU b.key
         const used = filtered
           .filter(
             (t) =>
               (t.type === "Pengeluaran" || t.type === "Tabungan") &&
-              t.category === b.id || b.key,
+              (t.category === b.id || t.category === b.key),
           )
           .reduce((s, t) => s + Number(t.amount), 0);
+
         const pct = b.budget > 0 ? used / b.budget : 0;
         const sisa = b.budget - used;
 
