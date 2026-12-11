@@ -21,6 +21,7 @@ import { useUser } from "../context/UserContext";
 import { useSettings } from "../context/SettingsContext";
 import UserSwitcher from "../components/UserSwitcher";
 import BudgetPicker from "../components/BudgetPicker";
+import CalculatorInput from "../components/CalculatorInput"; // <-- Import kalkulator
 
 export default function AddTransactionScreen({ navigation }) {
   const { currentUser } = useUser();
@@ -64,10 +65,11 @@ export default function AddTransactionScreen({ navigation }) {
 
     setIsLoading(true);
 
+    // DI SINILAH PENEMPATAN amount: Number(amount)
     const success = await saveTransaction({
-      type,
-      category: category.id,
-      amount: Number(amount),
+      type: type,
+      category: category.id || category.key, // Menggunakan ID Firebase
+      amount: Number(amount), // <--- Mengubah string dari kalkulator menjadi angka
       note: note.trim(),
       period: predictedPeriod,
       date: dateString,
@@ -94,7 +96,6 @@ export default function AddTransactionScreen({ navigation }) {
   };
 
   return (
-    // PERBAIKAN: Behavior diubah khusus untuk Android
     <KeyboardAvoidingView
       style={{ flex: 1 }}
       behavior={Platform.OS === "ios" ? "padding" : "height"}
@@ -102,8 +103,8 @@ export default function AddTransactionScreen({ navigation }) {
     >
       <ScrollView
         style={styles.container}
-        contentContainerStyle={{ padding: spacing.lg, paddingBottom: 100 }} // Padding bawah diperbesar
-        keyboardShouldPersistTaps="handled" // Agar bisa langsung klik tombol saat keyboard muncul
+        contentContainerStyle={{ padding: spacing.lg, paddingBottom: 100 }}
+        keyboardShouldPersistTaps="handled"
       >
         <Text style={styles.title}>Catat Transaksi</Text>
 
@@ -186,21 +187,18 @@ export default function AddTransactionScreen({ navigation }) {
         </Text>
         <BudgetPicker
           type={type}
-          value={category?.key}
+          value={category?.id || category?.key}
           onChange={setCategory}
         />
 
         <Text style={[styles.label, { marginTop: spacing.lg }]}>
           Nominal (Rp)
         </Text>
-        <TextInput
-          style={styles.input}
-          keyboardType="numeric"
+        {/* IMPLEMENTASI KALKULATOR */}
+        <CalculatorInput
           value={amount}
-          onChangeText={(v) => setAmount(v.replace(/[^0-9]/g, ""))}
-          placeholder="0"
+          onApply={(val) => setAmount(String(val))}
         />
-        {amount ? <Text style={styles.preview}>{formatRp(amount)}</Text> : null}
 
         <Text style={[styles.label, { marginTop: spacing.lg }]}>
           Keterangan (opsional)
@@ -274,12 +272,6 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     fontSize: 16,
     color: colors.text,
-  },
-  preview: {
-    marginTop: 6,
-    fontSize: 13,
-    color: colors.primary,
-    fontWeight: "700",
   },
   submit: {
     marginTop: spacing.xl,

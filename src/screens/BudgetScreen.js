@@ -48,14 +48,14 @@ export default function BudgetScreen() {
           .filter(
             (t) =>
               (t.type === "Pengeluaran" || t.type === "Tabungan") &&
-              t.category === b.key,
+              t.category === b.id || b.key,
           )
           .reduce((s, t) => s + Number(t.amount), 0);
         const pct = b.budget > 0 ? used / b.budget : 0;
         const sisa = b.budget - used;
 
         return (
-          <Card key={b.key}>
+          <Card key={b.id || b.key}>
             <View style={styles.rowBetween}>
               <Text style={styles.label}>{b.label}</Text>
               <Text style={styles.pct}>{(pct * 100).toFixed(0)}%</Text>

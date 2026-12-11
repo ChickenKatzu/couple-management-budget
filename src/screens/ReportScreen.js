@@ -38,8 +38,12 @@ export default function ReportScreen({ navigation }) {
   const expensesByCategory = txs
     .filter((t) => t.type === "Pengeluaran")
     .reduce((acc, t) => {
-      const label =
-        budgets.find((b) => b.key === t.category)?.label || t.category;
+      // CARI LABEL BERDASARKAN ID ATAU KEY
+      const budgetData = budgets.find(
+        (b) => b.id === t.category || b.key === t.category,
+      );
+      const label = budgetData ? budgetData.label : "Lainnya";
+
       acc[label] = (acc[label] || 0) + Number(t.amount);
       return acc;
     }, {});
@@ -74,20 +78,29 @@ export default function ReportScreen({ navigation }) {
     ],
   };
 
-  // 3. Fungsi Export Excel
+  // 3. Fungsi Export Excel (Pastikan juga menggunakan Label yang benar)
   const handleExportExcel = async () => {
     try {
       if (txs.length === 0)
         return Alert.alert("Belum ada data untuk di-export");
-      const dataToExport = txs.map((t) => ({
-        Tanggal: t.date,
-        Siklus: t.period,
-        PIC: t.pic,
-        Jenis: t.type,
-        Pos: budgets.find((b) => b.key === t.category)?.label || t.category,
-        Nominal: t.amount,
-        Keterangan: t.note,
-      }));
+
+      const dataToExport = txs.map((t) => {
+        // Cari label kategori yang benar
+        const budgetData = budgets.find(
+          (b) => b.id === t.category || b.key === t.category,
+        );
+
+        return {
+          Tanggal: t.date,
+          Siklus: t.period,
+          PIC: t.pic,
+          Jenis: t.type,
+          Pos: budgetData ? budgetData.label : "Lainnya", // <-- PERBAIKAN DISINI
+          Nominal: t.amount,
+          Keterangan: t.note,
+        };
+      });
+
       const ws = XLSX.utils.json_to_sheet(dataToExport);
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, "Transaksi");
@@ -167,7 +180,6 @@ export default function ReportScreen({ navigation }) {
         )}
       </Card>
 
-      {/* TOP 5 PENGELUARAN TERBESAR */}
       <Text style={styles.sectionTitle}>Peringkat 5 Pengeluaran Terbanyak</Text>
       {sortedExpenses.slice(0, 5).map((item, index) => (
         <Card

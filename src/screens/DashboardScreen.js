@@ -164,7 +164,7 @@ export default function DashboardScreen({ navigation }) {
         Evaluasi Pos Anggaran (Klik untuk Detail)
       </Text>
       {BUDGETS.map((b) => {
-        const used = usedByBudget(b.key);
+        const used = usedByBudget(b.id || b.key);
         const pct = b.budget > 0 ? used / b.budget : 0;
         let status = "Aman";
         let statusColor = colors.safe;
@@ -179,11 +179,11 @@ export default function DashboardScreen({ navigation }) {
         return (
           // KOTAK INI SEKARANG BISA DIKLIK
           <TouchableOpacity
-            key={b.key}
+            key={b.id || b.key}
             activeOpacity={0.7}
             onPress={() =>
               navigation.navigate("PosDetail", {
-                posKey: b.key,
+                posKey: b.id || b.key,
                 posLabel: b.label,
                 period,
               })

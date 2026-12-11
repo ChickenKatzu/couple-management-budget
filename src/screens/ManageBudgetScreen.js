@@ -1,3 +1,4 @@
+// src/screens/ManageBudgetScreen.js
 import React, { useState } from "react";
 import {
   View,
@@ -22,25 +23,25 @@ export default function ManageBudgetScreen() {
     deleteBudget,
     updateIncome,
     deleteIncome,
-    resetToDefault,
     totalBudget,
     totalIncome,
   } = useBudgets();
 
   const [tab, setTab] = useState("Pengeluaran");
-  const [editing, setEditing] = useState(null); // {type, item, label, budget, source}
+  const [editing, setEditing] = useState(null);
 
   const list = tab === "Pemasukan" ? incomes : budgets;
   const total = tab === "Pemasukan" ? totalIncome : totalBudget;
 
-  const handleDelete = (type, key) => {
+  const handleDelete = (type, item) => {
     Alert.alert("Hapus Pos", "Yakin hapus pos ini? Transaksi lama tetap ada.", [
       { text: "Batal", style: "cancel" },
       {
         text: "Hapus",
         style: "destructive",
+        // PASTIKAN MENGGUNAKAN item.id
         onPress: () =>
-          type === "Pemasukan" ? deleteIncome(key) : deleteBudget(key),
+          type === "Pemasukan" ? deleteIncome(item.id) : deleteBudget(item.id),
       },
     ]);
   };
@@ -48,28 +49,22 @@ export default function ManageBudgetScreen() {
   const saveEdit = async () => {
     if (!editing) return;
     const { type, item, label, budget, source } = editing;
+
     if (!label.trim()) return Alert.alert("Nama wajib diisi");
     if (!budget || Number(budget) <= 0)
       return Alert.alert("Anggaran harus > 0");
+
     const patch = {
       label: label.trim(),
       budget: Number(budget),
       source: source?.trim() || item.source,
     };
+
+    // PASTIKAN MENGGUNAKAN item.id
     if (type === "Pemasukan") await updateIncome(item.id, patch);
     else await updateBudget(item.id, patch);
-    setEditing(null);
-  };
 
-  const confirmReset = () => {
-    Alert.alert(
-      "Reset ke Default",
-      "Semua pos akan dikembalikan seperti semula (sesuai Excel). Yakin?",
-      [
-        { text: "Batal", style: "cancel" },
-        { text: "Reset", style: "destructive", onPress: resetToDefault },
-      ],
-    );
+    setEditing(null);
   };
 
   return (
@@ -105,7 +100,8 @@ export default function ManageBudgetScreen() {
       </Card>
 
       {list.map((item) => (
-        <Card key={item.key} style={{ paddingVertical: spacing.md }}>
+        // PASTIKAN KEY MENGGUNAKAN item.id
+        <Card key={item.id || item.key} style={{ paddingVertical: spacing.md }}>
           <View style={styles.rowBetween}>
             <Text style={styles.itemLabel} numberOfLines={1}>
               {item.label}
@@ -113,6 +109,7 @@ export default function ManageBudgetScreen() {
             <Text style={styles.itemValue}>{formatRp(item.budget)}</Text>
           </View>
           {item.source ? <Text style={styles.muted}>{item.source}</Text> : null}
+
           <View style={styles.actionRow}>
             <TouchableOpacity
               style={styles.actionBtn}
@@ -129,9 +126,10 @@ export default function ManageBudgetScreen() {
               <Ionicons name="pencil" size={14} color={colors.primary} />
               <Text style={styles.actionText}>Edit</Text>
             </TouchableOpacity>
+
             <TouchableOpacity
               style={styles.actionBtn}
-              onPress={() => handleDelete(tab, item.key)}
+              onPress={() => handleDelete(tab, item)}
             >
               <Ionicons name="trash" size={14} color={colors.danger} />
               <Text style={[styles.actionText, { color: colors.danger }]}>
@@ -141,11 +139,6 @@ export default function ManageBudgetScreen() {
           </View>
         </Card>
       ))}
-
-      <TouchableOpacity style={styles.resetBtn} onPress={confirmReset}>
-        <Ionicons name="refresh" size={16} color={colors.danger} />
-        <Text style={styles.resetText}>Reset ke Default (Excel)</Text>
-      </TouchableOpacity>
 
       <Modal
         visible={!!editing}
@@ -248,15 +241,6 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   actionText: { fontSize: 11, fontWeight: "700", color: colors.primary },
-  resetBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    paddingVertical: spacing.md,
-    marginTop: spacing.lg,
-  },
-  resetText: { fontSize: 12, fontWeight: "700", color: colors.danger },
   backdrop: {
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.5)",

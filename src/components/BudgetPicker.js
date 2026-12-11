@@ -1,3 +1,4 @@
+// src/components/BudgetPicker.js
 import React, { useState } from "react";
 import {
   View,
@@ -22,20 +23,25 @@ export default function BudgetPicker({ type, value, onChange }) {
   const [newSource, setNewSource] = useState("");
 
   const options = type === "Pemasukan" ? incomes : budgets;
-  const selected = options.find((o) => o.key === value);
+
+  // Cari data terpilih (mendukung ID dari Firebase maupun key lama)
+  const selected = options.find((o) => (o.id || o.key) === value);
 
   const handleAdd = async () => {
     if (!newLabel.trim()) return Alert.alert("Nama pos wajib diisi");
     if (!newBudget || Number(newBudget) <= 0)
       return Alert.alert("Anggaran harus > 0");
+
     const payload = {
       label: newLabel.trim(),
       budget: Number(newBudget),
       source: type === "Pemasukan" ? "Manual" : newSource.trim() || "Manual",
       note: "Dibuat dari aplikasi",
     };
+
     if (type === "Pemasukan") await addIncome(payload);
     else await addBudget(payload);
+
     setNewLabel("");
     setNewBudget("");
     setNewSource("");
@@ -75,33 +81,40 @@ export default function BudgetPicker({ type, value, onChange }) {
                       Belum ada pos. Tambah dulu yuk.
                     </Text>
                   )}
-                  {options.map((o) => (
-                    <TouchableOpacity
-                      key={o.key}
-                      style={[
-                        styles.option,
-                        value === o.key && styles.optionActive,
-                      ]}
-                      onPress={() => {
-                        onChange(o);
-                        setOpen(false);
-                      }}
-                    >
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.optionLabel}>{o.label}</Text>
-                        <Text style={styles.optionSub}>
-                          {formatRp(o.budget)} {o.source ? `· ${o.source}` : ""}
-                        </Text>
-                      </View>
-                      {value === o.key && (
-                        <Ionicons
-                          name="checkmark-circle"
-                          size={20}
-                          color={colors.primary}
-                        />
-                      )}
-                    </TouchableOpacity>
-                  ))}
+                  {options.map((o) => {
+                    // Ambil ID unik (dari Firebase atau key lama)
+                    const optionKey = o.id || o.key;
+                    const isSelected = value === optionKey;
+
+                    return (
+                      <TouchableOpacity
+                        key={optionKey} // <--- PERBAIKAN UTAMA DI SINI
+                        style={[
+                          styles.option,
+                          isSelected && styles.optionActive,
+                        ]}
+                        onPress={() => {
+                          onChange(o);
+                          setOpen(false);
+                        }}
+                      >
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.optionLabel}>{o.label}</Text>
+                          <Text style={styles.optionSub}>
+                            {formatRp(o.budget)}{" "}
+                            {o.source ? `· ${o.source}` : ""}
+                          </Text>
+                        </View>
+                        {isSelected && (
+                          <Ionicons
+                            name="checkmark-circle"
+                            size={20}
+                            color={colors.primary}
+                          />
+                        )}
+                      </TouchableOpacity>
+                    );
+                  })}
                 </ScrollView>
                 <TouchableOpacity
                   style={styles.addBtn}
