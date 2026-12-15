@@ -16,86 +16,48 @@ import { colors, spacing, radius, formatRp } from "../theme";
 import { useBudgets } from "../context/BudgetContext";
 
 export default function ManageBudgetScreen() {
-  const {
-    budgets,
-    incomes,
-    addBudget,
-    updateBudget,
-    deleteBudget,
-    addIncome,
-    updateIncome,
-    deleteIncome,
-    totalBudget,
-    totalIncome,
-  } = useBudgets();
-
-  const [tab, setTab] = useState("Pengeluaran");
-
-  // State untuk Edit
+  const { budgets, addBudget, updateBudget, deleteBudget, totalTarget } =
+    useBudgets();
   const [editing, setEditing] = useState(null);
-
-  // State untuk Tambah Baru
   const [adding, setAdding] = useState(false);
   const [newLabel, setNewLabel] = useState("");
-  const [newBudget, setNewBudget] = useState("");
-  const [newSource, setNewSource] = useState("");
+  const [newTarget, setNewTarget] = useState("");
 
-  const list = tab === "Pemasukan" ? incomes : budgets;
-  const total = tab === "Pemasukan" ? totalIncome : totalBudget;
-
-  const handleDelete = (type, item) => {
-    Alert.alert("Hapus Pos", "Yakin hapus pos ini? Transaksi lama tetap ada.", [
+  const handleDelete = (item) => {
+    Alert.alert("Hapus Kantong", "Yakin hapus kantong ini?", [
       { text: "Batal", style: "cancel" },
       {
         text: "Hapus",
         style: "destructive",
-        onPress: () =>
-          type === "Pemasukan" ? deleteIncome(item.id) : deleteBudget(item.id),
+        onPress: () => deleteBudget(item.id),
       },
     ]);
   };
 
   const saveEdit = async () => {
     if (!editing) return;
-    const { type, item, label, budget, source } = editing;
-
+    const { item, label, target } = editing;
     if (!label.trim()) return Alert.alert("Nama wajib diisi");
-    if (!budget || Number(budget) <= 0)
-      return Alert.alert("Anggaran harus > 0");
-
-    const patch = {
+    if (!target || Number(target) <= 0) return Alert.alert("Target harus > 0");
+    await updateBudget(item.id, {
       label: label.trim(),
-      budget: Number(budget),
-      source: source?.trim() || item.source,
-    };
-
-    if (type === "Pemasukan") await updateIncome(item.id, patch);
-    else await updateBudget(item.id, patch);
-
+      target: Number(target),
+    });
     setEditing(null);
   };
 
-  // FUNGSI UNTUK MENYIMPAN POS BARU
   const handleAddNew = async () => {
-    if (!newLabel.trim()) return Alert.alert("Nama pos wajib diisi");
-    if (!newBudget || Number(newBudget) <= 0)
-      return Alert.alert("Anggaran harus > 0");
-
-    const payload = {
+    if (!newLabel.trim()) return Alert.alert("Nama wajib diisi");
+    if (!newTarget || Number(newTarget) <= 0)
+      return Alert.alert("Target harus > 0");
+    await addBudget({
       label: newLabel.trim(),
-      budget: Number(newBudget),
-      source: tab === "Pemasukan" ? "Manual" : newSource.trim() || "Manual",
-      note: "Dibuat dari Kelola Pos",
-    };
-
-    if (tab === "Pemasukan") await addIncome(payload);
-    else await addBudget(payload);
-
+      target: Number(newTarget),
+      source: "Manual",
+    });
     setNewLabel("");
-    setNewBudget("");
-    setNewSource("");
+    setNewTarget("");
     setAdding(false);
-    Alert.alert("Berhasil", "Pos baru berhasil ditambahkan.");
   };
 
   return (
@@ -103,63 +65,40 @@ export default function ManageBudgetScreen() {
       style={styles.container}
       contentContainerStyle={{ padding: spacing.lg, paddingBottom: 100 }}
     >
-      <Text style={styles.title}>Kelola Pos</Text>
-      <Text style={styles.sub}>
-        Tambah, edit, atau hapus pos langsung dari sini.
-      </Text>
-
-      <View style={styles.tabRow}>
-        {["Pengeluaran", "Pemasukan"].map((t) => (
-          <TouchableOpacity
-            key={t}
-            onPress={() => setTab(t)}
-            style={[styles.tabBtn, tab === t && styles.tabBtnActive]}
-          >
-            <Text style={[styles.tabText, tab === t && styles.tabTextActive]}>
-              {t}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </View>
-
+      <Text style={styles.title}>Kelola Kantong</Text>
       <Card>
         <View style={styles.rowBetween}>
-          <Text style={styles.totalLabel}>Total Anggaran</Text>
-          <Text style={styles.totalValue}>{formatRp(total)}</Text>
+          <Text style={styles.totalLabel}>Total Target</Text>
+          <Text style={styles.totalValue}>{formatRp(totalTarget)}</Text>
         </View>
-        <Text style={styles.muted}>{list.length} pos terdaftar</Text>
+        <Text style={styles.muted}>{budgets.length} kantong terdaftar</Text>
       </Card>
 
-      {list.map((item) => (
-        <Card key={item.id || item.key} style={{ paddingVertical: spacing.md }}>
+      {budgets.map((item) => (
+        <Card key={item.id} style={{ paddingVertical: spacing.md }}>
           <View style={styles.rowBetween}>
             <Text style={styles.itemLabel} numberOfLines={1}>
               {item.label}
             </Text>
-            <Text style={styles.itemValue}>{formatRp(item.budget)}</Text>
+            <Text style={styles.itemValue}>{formatRp(item.target)}</Text>
           </View>
-          {item.source ? <Text style={styles.muted}>{item.source}</Text> : null}
-
           <View style={styles.actionRow}>
             <TouchableOpacity
               style={styles.actionBtn}
               onPress={() =>
                 setEditing({
-                  type: tab,
                   item,
                   label: item.label,
-                  budget: String(item.budget),
-                  source: item.source || "",
+                  target: String(item.target),
                 })
               }
             >
               <Ionicons name="pencil" size={14} color={colors.primary} />
               <Text style={styles.actionText}>Edit</Text>
             </TouchableOpacity>
-
             <TouchableOpacity
               style={styles.actionBtn}
-              onPress={() => handleDelete(tab, item)}
+              onPress={() => handleDelete(item)}
             >
               <Ionicons name="trash" size={14} color={colors.danger} />
               <Text style={[styles.actionText, { color: colors.danger }]}>
@@ -170,13 +109,12 @@ export default function ManageBudgetScreen() {
         </Card>
       ))}
 
-      {/* TOMBOL TAMBAH POS BARU */}
       <TouchableOpacity style={styles.addBtn} onPress={() => setAdding(true)}>
         <Ionicons name="add-circle" size={20} color="#fff" />
-        <Text style={styles.addBtnText}>Tambah Pos Baru</Text>
+        <Text style={styles.addBtnText}>Tambah Kantong Baru</Text>
       </TouchableOpacity>
 
-      {/* MODAL EDIT (Yang lama) */}
+      {/* MODAL EDIT */}
       <Modal
         visible={!!editing}
         transparent
@@ -185,32 +123,22 @@ export default function ManageBudgetScreen() {
       >
         <View style={styles.backdrop}>
           <View style={styles.sheet}>
-            <Text style={styles.sheetTitle}>Edit Pos</Text>
-            <Text style={styles.formLabel}>Nama Pos</Text>
+            <Text style={styles.sheetTitle}>Edit Kantong</Text>
+            <Text style={styles.formLabel}>Nama Kantong</Text>
             <TextInput
               style={styles.input}
               value={editing?.label || ""}
               onChangeText={(v) => setEditing((e) => ({ ...e, label: v }))}
             />
-            <Text style={styles.formLabel}>Anggaran / Bulan (Rp)</Text>
+            <Text style={styles.formLabel}>Target Bulanan (Rp)</Text>
             <TextInput
               style={styles.input}
               keyboardType="numeric"
-              value={editing?.budget || ""}
+              value={editing?.target || ""}
               onChangeText={(v) =>
-                setEditing((e) => ({ ...e, budget: v.replace(/[^0-9]/g, "") }))
+                setEditing((e) => ({ ...e, target: v.replace(/[^0-9]/g, "") }))
               }
             />
-            {editing?.type !== "Pemasukan" && (
-              <>
-                <Text style={styles.formLabel}>Sumber Dana</Text>
-                <TextInput
-                  style={styles.input}
-                  value={editing?.source || ""}
-                  onChangeText={(v) => setEditing((e) => ({ ...e, source: v }))}
-                />
-              </>
-            )}
             <View style={styles.formRow}>
               <TouchableOpacity
                 style={[styles.formBtn, styles.formBtnGhost]}
@@ -235,33 +163,22 @@ export default function ManageBudgetScreen() {
       >
         <View style={styles.backdrop}>
           <View style={styles.sheet}>
-            <Text style={styles.sheetTitle}>Tambah Pos Baru</Text>
-            <Text style={styles.formLabel}>Nama Pos</Text>
+            <Text style={styles.sheetTitle}>Tambah Kantong Baru</Text>
+            <Text style={styles.formLabel}>Nama Kantong</Text>
             <TextInput
               style={styles.input}
               value={newLabel}
               onChangeText={setNewLabel}
               placeholder="mis. Cicilan Motor"
             />
-            <Text style={styles.formLabel}>Anggaran / Bulan (Rp)</Text>
+            <Text style={styles.formLabel}>Target Bulanan (Rp)</Text>
             <TextInput
               style={styles.input}
               keyboardType="numeric"
-              value={newBudget}
-              onChangeText={(v) => setNewBudget(v.replace(/[^0-9]/g, ""))}
+              value={newTarget}
+              onChangeText={(v) => setNewTarget(v.replace(/[^0-9]/g, ""))}
               placeholder="0"
             />
-            {tab !== "Pemasukan" && (
-              <>
-                <Text style={styles.formLabel}>Sumber Dana (Opsional)</Text>
-                <TextInput
-                  style={styles.input}
-                  value={newSource}
-                  onChangeText={setNewSource}
-                  placeholder="mis. Gaji Suami"
-                />
-              </>
-            )}
             <View style={styles.formRow}>
               <TouchableOpacity
                 style={[styles.formBtn, styles.formBtnGhost]}
@@ -282,24 +199,12 @@ export default function ManageBudgetScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
-  title: { fontSize: 20, fontWeight: "800", color: colors.text },
-  sub: { fontSize: 12, color: colors.textMuted, marginBottom: spacing.lg },
-  tabRow: { flexDirection: "row", gap: 8, marginBottom: spacing.md },
-  tabBtn: {
-    flex: 1,
-    paddingVertical: 10,
-    borderRadius: radius.sm,
-    alignItems: "center",
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.border,
+  title: {
+    fontSize: 20,
+    fontWeight: "800",
+    color: colors.text,
+    marginBottom: spacing.md,
   },
-  tabBtnActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
-  },
-  tabText: { fontSize: 12, fontWeight: "600", color: colors.text },
-  tabTextActive: { color: "#fff" },
   rowBetween: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -329,8 +234,6 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   actionText: { fontSize: 11, fontWeight: "700", color: colors.primary },
-
-  // Style untuk Tombol Tambah Baru
   addBtn: {
     flexDirection: "row",
     alignItems: "center",
@@ -342,7 +245,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
   },
   addBtnText: { color: "#fff", fontSize: 15, fontWeight: "700" },
-
   backdrop: {
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.5)",

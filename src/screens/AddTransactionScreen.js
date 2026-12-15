@@ -3,311 +3,104 @@ import React, { useState } from "react";
 import {
   View,
   Text,
-  TextInput,
   ScrollView,
   StyleSheet,
   TouchableOpacity,
-  Alert,
-  KeyboardAvoidingView,
-  Platform,
-  ActivityIndicator,
 } from "react-native";
-import DateTimePicker from "@react-native-community/datetimepicker";
 import { Ionicons } from "@expo/vector-icons";
-import { colors, spacing, radius, formatRp } from "../theme";
-import { getPeriodKey } from "../constants";
-import { saveTransaction } from "../storage";
-import { useUser } from "../context/UserContext";
-import { useSettings } from "../context/SettingsContext";
-import UserSwitcher from "../components/UserSwitcher";
-import BudgetPicker from "../components/BudgetPicker";
-import CalculatorInput from "../components/CalculatorInput"; // <-- Import kalkulator
+import { colors, spacing, radius } from "../theme";
+import TransactionActionModal from "../components/TransactionActionModal";
 
-export default function AddTransactionScreen({ navigation }) {
-  const { currentUser } = useUser();
-  const { tglGajiIstri } = useSettings();
+export default function AddTransactionScreen() {
+  const [modalVisible, setModalVisible] = useState(false);
+  const [actionType, setActionType] = useState("Pengeluaran");
 
-  const [type, setType] = useState("Pengeluaran");
-  const [category, setCategory] = useState(null);
-  const [amount, setAmount] = useState("");
-  const [note, setNote] = useState("");
-  const [isLoading, setIsLoading] = useState(false);
-
-  const today = new Date();
-  const [date, setDate] = useState(today);
-  const [showDatePicker, setShowDatePicker] = useState(false);
-
-  const dateString = date.toISOString().slice(0, 10);
-  const predictedPeriod = getPeriodKey(dateString, tglGajiIstri);
-
-  const formatDisplayDate = (d) => {
-    const options = { day: "numeric", month: "short", year: "numeric" };
-    return d.toLocaleDateString("id-ID", options);
-  };
-
-  const onDateChange = (event, selectedDate) => {
-    if (Platform.OS === "android") {
-      setShowDatePicker(false);
-    }
-    if (selectedDate) {
-      setDate(selectedDate);
-    }
-  };
-
-  const onDateDismiss = () => {
-    setShowDatePicker(false);
-  };
-
-  const onSubmit = async () => {
-    if (!category) return Alert.alert("Pilih pos anggaran terlebih dahulu");
-    if (!amount || Number(amount) <= 0)
-      return Alert.alert("Nominal harus lebih dari 0");
-
-    setIsLoading(true);
-
-    // DI SINILAH PENEMPATAN amount: Number(amount)
-    const success = await saveTransaction({
-      type: type,
-      category: category.id || category.key, // Menggunakan ID Firebase
-      amount: Number(amount), // <--- Mengubah string dari kalkulator menjadi angka
-      note: note.trim(),
-      period: predictedPeriod,
-      date: dateString,
-      pic: currentUser,
-    });
-
-    setIsLoading(false);
-
-    if (success) {
-      setAmount("");
-      setNote("");
-      setCategory(null);
-      setDate(today);
-
-      Alert.alert("Berhasil", `Transaksi tersimpan oleh ${currentUser}`, [
-        { text: "OK", onPress: () => navigation.navigate("Dashboard") },
-      ]);
-    } else {
-      Alert.alert(
-        "Gagal",
-        "Terjadi kesalahan saat menyimpan ke server. Periksa koneksi internet.",
-      );
-    }
+  const openModal = (type) => {
+    setActionType(type);
+    setModalVisible(true);
   };
 
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1 }}
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
-      keyboardVerticalOffset={Platform.OS === "ios" ? 90 : 0}
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={{ padding: spacing.lg }}
     >
-      <ScrollView
-        style={styles.container}
-        contentContainerStyle={{ padding: spacing.lg, paddingBottom: 100 }}
-        keyboardShouldPersistTaps="handled"
+      <Text style={styles.title}>Tambah Transaksi</Text>
+
+      <TouchableOpacity
+        style={styles.card}
+        onPress={() => openModal("Alokasi")}
       >
-        <Text style={styles.title}>Catat Transaksi</Text>
-
-        <UserSwitcher />
-
-        <Text style={styles.label}>Jenis Transaksi</Text>
-        <View style={styles.typeRow}>
-          {["Pemasukan", "Pengeluaran", "Tabungan"].map((t) => (
-            <TouchableOpacity
-              key={t}
-              onPress={() => {
-                setType(t);
-                setCategory(null);
-              }}
-              style={[styles.typeBtn, type === t && styles.typeBtnActive]}
-            >
-              <Text
-                style={[styles.typeText, type === t && styles.typeTextActive]}
-              >
-                {t}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-
-        <Text style={styles.label}>Tanggal Transaksi</Text>
-        <TouchableOpacity
-          style={styles.dateInput}
-          onPress={() => setShowDatePicker(true)}
-        >
-          <Text style={styles.dateText}>{formatDisplayDate(date)}</Text>
-          <Ionicons name="calendar-outline" size={20} color={colors.primary} />
-        </TouchableOpacity>
-
-        <Text style={styles.subMuted}>
-          Akan masuk siklus:{" "}
-          <Text style={{ fontWeight: "bold", color: colors.primary }}>
-            {predictedPeriod}
-          </Text>
+        <Ionicons name="arrow-redo-circle" size={32} color={colors.primary} />
+        <Text style={styles.cardTitle}>Alokasi ke Kantong</Text>
+        <Text style={styles.cardSub}>
+          Pindahkan dana dari Kas Utama ke Kantong
         </Text>
+      </TouchableOpacity>
 
-        {showDatePicker && (
-          <View>
-            {Platform.OS === "ios" && (
-              <View style={styles.iosPickerContainer}>
-                <View style={styles.iosPickerHeader}>
-                  <Text style={{ fontWeight: "bold", color: colors.primary }}>
-                    Pilih Tanggal
-                  </Text>
-                  <TouchableOpacity onPress={() => setShowDatePicker(false)}>
-                    <Text style={{ color: colors.primary, fontWeight: "bold" }}>
-                      Selesai
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-                <DateTimePicker
-                  value={date}
-                  mode="date"
-                  display="inline"
-                  onValueChange={onDateChange}
-                  onDismiss={onDateDismiss}
-                />
-              </View>
-            )}
-
-            {Platform.OS === "android" && (
-              <DateTimePicker
-                value={date}
-                mode="date"
-                display="default"
-                onValueChange={onDateChange}
-                onDismiss={onDateDismiss}
-              />
-            )}
-          </View>
-        )}
-
-        <Text style={[styles.label, { marginTop: spacing.md }]}>
-          Pos Anggaran / Sumber
+      <TouchableOpacity
+        style={styles.card}
+        onPress={() => openModal("Transfer")}
+      >
+        <Ionicons name="swap-horizontal" size={32} color={colors.primary} />
+        <Text style={styles.cardTitle}>Transfer Antar Kantong</Text>
+        <Text style={styles.cardSub}>
+          Pindahkan saldo dari Kantong A ke Kantong B
         </Text>
-        <BudgetPicker
-          type={type}
-          value={category?.id || category?.key}
-          onChange={setCategory}
-        />
+      </TouchableOpacity>
 
-        <Text style={[styles.label, { marginTop: spacing.lg }]}>
-          Nominal (Rp)
+      <TouchableOpacity
+        style={styles.card}
+        onPress={() => openModal("Pengeluaran")}
+      >
+        <Ionicons name="cart" size={32} color={colors.danger} />
+        <Text style={styles.cardTitle}>Pengeluaran</Text>
+        <Text style={styles.cardSub}>
+          Catat belanja dari Kantong atau Kas Utama
         </Text>
-        {/* IMPLEMENTASI KALKULATOR */}
-        <CalculatorInput
-          value={amount}
-          onApply={(val) => setAmount(String(val))}
-        />
+      </TouchableOpacity>
 
-        <Text style={[styles.label, { marginTop: spacing.lg }]}>
-          Keterangan (opsional)
+      <TouchableOpacity
+        style={styles.card}
+        onPress={() => openModal("Pemasukan")}
+      >
+        <Ionicons name="cash" size={32} color={colors.income} />
+        <Text style={styles.cardTitle}>Pemasukan</Text>
+        <Text style={styles.cardSub}>
+          Catat gaji atau pemasukan lain ke Kas Utama
         </Text>
-        <TextInput
-          style={styles.input}
-          value={note}
-          onChangeText={setNote}
-          placeholder="mis. belanja mingguan pasar"
-        />
+      </TouchableOpacity>
 
-        <TouchableOpacity
-          style={styles.submit}
-          onPress={onSubmit}
-          disabled={isLoading}
-        >
-          {isLoading ? (
-            <ActivityIndicator color="#fff" />
-          ) : (
-            <Text style={styles.submitText}>
-              Simpan Transaksi (oleh {currentUser})
-            </Text>
-          )}
-        </TouchableOpacity>
-      </ScrollView>
-    </KeyboardAvoidingView>
+      <TransactionActionModal
+        visible={modalVisible}
+        onClose={() => setModalVisible(false)}
+        actionType={actionType}
+      />
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   title: {
-    fontSize: 20,
+    fontSize: 22,
     fontWeight: "800",
     color: colors.text,
     marginBottom: spacing.lg,
   },
-  label: {
-    fontSize: 12,
-    color: colors.textMuted,
-    fontWeight: "600",
-    marginBottom: spacing.sm,
-  },
-  subMuted: {
-    fontSize: 11,
-    color: colors.textMuted,
-    marginTop: 6,
-    marginBottom: spacing.sm,
-  },
-  typeRow: { flexDirection: "row", marginBottom: spacing.lg, gap: 8 },
-  typeBtn: {
-    flex: 1,
-    paddingVertical: 10,
-    borderRadius: radius.md,
+  card: {
     backgroundColor: colors.card,
+    borderRadius: radius.lg,
+    padding: spacing.lg,
+    marginBottom: spacing.md,
     borderWidth: 1,
     borderColor: colors.border,
-    alignItems: "center",
   },
-  typeBtnActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
-  },
-  typeText: { fontSize: 12, fontWeight: "600", color: colors.text },
-  typeTextActive: { color: "#fff" },
-  input: {
-    backgroundColor: colors.card,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.border,
+  cardTitle: {
     fontSize: 16,
+    fontWeight: "700",
     color: colors.text,
+    marginTop: spacing.sm,
   },
-  submit: {
-    marginTop: spacing.xl,
-    backgroundColor: colors.primary,
-    paddingVertical: 16,
-    borderRadius: radius.md,
-    alignItems: "center",
-    justifyContent: "center",
-    height: 54,
-  },
-  submitText: { color: "#fff", fontSize: 15, fontWeight: "700" },
-  dateInput: {
-    backgroundColor: colors.card,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  dateText: { fontSize: 16, color: colors.text, fontWeight: "600" },
-  iosPickerContainer: {
-    backgroundColor: colors.card,
-    borderRadius: radius.md,
-    marginTop: 10,
-    borderWidth: 1,
-    borderColor: colors.border,
-    overflow: "hidden",
-  },
-  iosPickerHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    padding: spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
+  cardSub: { fontSize: 12, color: colors.textMuted, marginTop: 4 },
 });

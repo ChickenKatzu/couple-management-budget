@@ -1,170 +1,107 @@
 // src/screens/PosDetailScreen.js
-import React, { useState, useCallback } from "react";
-import { View, Text, ScrollView, StyleSheet, Dimensions } from "react-native";
-import { useFocusEffect } from "@react-navigation/native";
-import { BarChart } from "react-native-chart-kit";
+import React, { useState } from "react";
+import {
+  View,
+  Text,
+  ScrollView,
+  StyleSheet,
+  TouchableOpacity,
+} from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import Card from "../components/Card";
-import ProgressBar from "../components/ProgressBar";
+import RefundModal from "../components/RefundModal"; // IMPORT MODAL BARU
 import { colors, spacing, radius, formatRp } from "../theme";
-import { loadTransactions } from "../storage";
 import { useBudgets } from "../context/BudgetContext";
 
-const screenWidth = Dimensions.get("window").width;
-
 export default function PosDetailScreen({ route }) {
-  const { posKey, posLabel, period } = route.params;
-  const { budgets } = useBudgets();
+  const { posKey, posLabel } = route.params;
+  const { budgets, transactions, calculateEnvelopeBalance } = useBudgets();
+  const [refundVisible, setRefundVisible] = useState(false);
 
-  const [txs, setTxs] = useState([]);
+  const budget = budgets.find((b) => b.id === posKey);
+  const balance = calculateEnvelopeBalance(posKey);
+  const target = Number(budget?.target || 0);
 
-  useFocusEffect(
-    useCallback(() => {
-      loadTransactions().then(setTxs);
-    }, []),
+  const relatedTxs = transactions.filter(
+    (tx) => tx.from === posKey || tx.to === posKey,
   );
-
-  const posData = budgets.find((b) => b.id === posKey || b.key === posKey);
-
-  const filteredTxs = txs.filter(
-    (t) => t.category === posKey && t.period === period,
-  );
-
-  const totalUsed = filteredTxs.reduce((sum, t) => sum + Number(t.amount), 0);
-  const budgetAmount = posData?.budget || 0;
-  const pct = budgetAmount > 0 ? totalUsed / budgetAmount : 0;
-  const sisa = budgetAmount - totalUsed;
-
-  const chartData = filteredTxs.slice(0, 7).reverse();
-
-  // Kita tetap membagi dengan 1000 agar grafik tidak terlalu tinggi,
-  // tapi kita akan format labelnya secara kustom
-  const barData = {
-    labels: chartData.map((t) => t.date.slice(8, 10)),
-    datasets: [
-      {
-        data: chartData.map((t) => t.amount / 1000 || 0.1),
-      },
-    ],
-  };
-
-  // 🛠️ FUNGSI KUSTOM UNTUK FORMAT SUMBU Y
-  const formatYLabel = (value) => {
-    const num = Number(value);
-    if (num === 0) return "0";
-
-    // Jika 1000 ke atas, ubah jadi Juta (jt)
-    if (num >= 1000) {
-      return (num / 1000).toFixed(2).replace(/\.?0+$/, "") + "jt";
-    }
-    // Jika di bawah 1000, tampilkan sebagai Ribu (rb)
-    return num + "rb";
-  };
 
   return (
     <ScrollView
       style={styles.container}
       contentContainerStyle={{ padding: spacing.lg, paddingBottom: 40 }}
     >
-      {/* Ringkasan Pos */}
       <Card>
         <Text style={styles.posTitle}>{posLabel}</Text>
-        <Text style={styles.periodText}>Siklus: {period}</Text>
-
         <View style={styles.rowBetween}>
           <View>
-            <Text style={styles.label}>Terpakai</Text>
-            <Text style={styles.value}>{formatRp(totalUsed)}</Text>
-          </View>
-          <View style={{ alignItems: "flex-end" }}>
-            <Text style={styles.label}>Sisa Anggaran</Text>
+            <Text style={styles.label}>Saldo Saat Ini</Text>
             <Text
               style={[
                 styles.value,
-                { color: sisa < 0 ? colors.danger : colors.income },
+                { color: balance < 0 ? colors.danger : colors.text },
               ]}
             >
-              {formatRp(sisa)}
+              {formatRp(balance)}
             </Text>
           </View>
+          <View style={{ alignItems: "flex-end" }}>
+            <Text style={styles.label}>Target Bulanan</Text>
+            <Text style={styles.value}>{formatRp(target)}</Text>
+          </View>
         </View>
-        <ProgressBar percent={pct} />
-        <Text style={styles.subMuted}>
-          Dari total anggaran {formatRp(budgetAmount)}
-        </Text>
+        <TouchableOpacity
+          style={styles.refundBtn}
+          onPress={() => setRefundVisible(true)}
+        >
+          <Ionicons name="arrow-undo" size={16} color="#fff" />
+          <Text style={styles.refundText}>Kembalikan ke Kas Utama</Text>
+        </TouchableOpacity>
       </Card>
 
-      {/* Grafik Tren */}
-      {chartData.length > 0 && (
-        <Card style={{ alignItems: "center", paddingHorizontal: 0 }}>
-          <Text
-            style={[
-              styles.sectionTitle,
-              { alignSelf: "flex-start", marginLeft: spacing.lg },
-            ]}
-          >
-            Tren Pengeluaran (Transaksi Terakhir)
-          </Text>
-          <BarChart
-            data={barData}
-            width={screenWidth - 40}
-            height={220}
-            yAxisLabel=""
-            fromZero={true}
-            showValuesOnTopOfBars={true}
-            chartConfig={{
-              ...chartConfig,
-              formatYLabel: formatYLabel, // <--- GUNAKAN FUNGSI KUSTOM DI SINI
-            }}
-            style={{ marginTop: 10, borderRadius: 16 }}
-          />
-        </Card>
-      )}
-
-      {/* Riwayat Transaksi Pos Ini */}
-      <Text style={styles.sectionTitle}>Riwayat Transaksi</Text>
-      {filteredTxs.length === 0 ? (
-        <Text style={styles.empty}>Belum ada transaksi di pos ini.</Text>
+      <Text style={styles.sectionTitle}>Riwayat Transaksi Kantong Ini</Text>
+      {relatedTxs.length === 0 ? (
+        <Text style={styles.empty}>Belum ada transaksi.</Text>
       ) : (
-        filteredTxs.map((t) => (
-          <Card key={t.id} style={styles.txCard}>
+        relatedTxs.map((tx) => (
+          <Card key={tx.id} style={styles.txCard}>
             <View style={styles.rowBetween}>
-              <View>
-                <Text style={styles.txDate}>{t.date}</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.txType}>{tx.type}</Text>
                 <Text style={styles.txNote}>
-                  {t.note || "Tanpa keterangan"}
+                  {tx.note || "Tanpa keterangan"}
                 </Text>
               </View>
-              <Text style={styles.txAmount}>{formatRp(t.amount)}</Text>
+              <Text
+                style={[
+                  styles.txAmount,
+                  { color: tx.to === posKey ? colors.income : colors.danger },
+                ]}
+              >
+                {tx.to === posKey ? "+" : "-"} {formatRp(tx.amount)}
+              </Text>
             </View>
-            <Text style={styles.txPic}>Oleh: {t.pic}</Text>
           </Card>
         ))
       )}
+
+      <RefundModal
+        visible={refundVisible}
+        onClose={() => setRefundVisible(false)}
+        posKey={posKey}
+        posLabel={posLabel}
+      />
     </ScrollView>
   );
 }
 
-const chartConfig = {
-  backgroundGradientFrom: "#fff",
-  backgroundGradientTo: "#fff",
-  color: (opacity = 1) => `rgba(15, 118, 110, ${opacity})`,
-  labelColor: (opacity = 1) => `rgba(100, 116, 139, ${opacity})`,
-  strokeWidth: 2,
-  barPercentage: 0.6,
-  decimalPlaces: 0,
-  propsForBackgroundLines: {
-    strokeDasharray: "",
-    stroke: "#E2E8F0",
-  },
-};
-
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
-  posTitle: { fontSize: 18, fontWeight: "800", color: colors.text },
-  periodText: {
-    fontSize: 12,
-    color: colors.textMuted,
-    marginBottom: spacing.lg,
+  posTitle: {
+    fontSize: 20,
+    fontWeight: "800",
+    color: colors.text,
+    marginBottom: spacing.md,
   },
   rowBetween: {
     flexDirection: "row",
@@ -173,24 +110,33 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   label: { fontSize: 11, color: colors.textMuted, fontWeight: "600" },
-  value: { fontSize: 16, fontWeight: "800", color: colors.text },
-  subMuted: { fontSize: 11, color: colors.textMuted, marginTop: 8 },
+  value: { fontSize: 18, fontWeight: "800", marginTop: 2 },
+  refundBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    backgroundColor: colors.warning,
+    paddingVertical: 12,
+    borderRadius: radius.md,
+    marginTop: spacing.md,
+  },
+  refundText: { color: "#fff", fontWeight: "700", fontSize: 13 },
   sectionTitle: {
     fontSize: 15,
     fontWeight: "700",
     color: colors.text,
+    marginTop: spacing.lg,
     marginBottom: spacing.sm,
-    marginTop: spacing.md,
   },
+  txCard: { paddingVertical: spacing.md },
+  txType: { fontSize: 13, fontWeight: "700", color: colors.primary },
+  txNote: { fontSize: 12, color: colors.textMuted, marginTop: 2 },
+  txAmount: { fontSize: 14, fontWeight: "800" },
   empty: {
     fontSize: 13,
     color: colors.textMuted,
     textAlign: "center",
     marginTop: 20,
   },
-  txCard: { paddingVertical: spacing.md },
-  txDate: { fontSize: 12, fontWeight: "700", color: colors.primary },
-  txNote: { fontSize: 13, color: colors.text, marginTop: 2 },
-  txAmount: { fontSize: 14, fontWeight: "800", color: colors.danger },
-  txPic: { fontSize: 10, color: colors.textMuted, marginTop: 6 },
 });

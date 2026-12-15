@@ -12,11 +12,16 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { colors, spacing, radius } from "../theme";
 import { useSettings } from "../context/SettingsContext";
+import { useBudgets } from "../context/BudgetContext";
+import { db } from "../firebase";
+import { collection, getDocs, writeBatch, doc } from "firebase/firestore";
 
 export default function SettingsScreen({ navigation }) {
   const { tglGajiIstri, tglGajiSuami, saveSettings } = useSettings();
+  const { budgets, incomes } = useBudgets();
   const [istri, setIstri] = useState(String(tglGajiIstri));
   const [suami, setSuami] = useState(String(tglGajiSuami));
+  const [isResetting, setIsResetting] = useState(false);
 
   const handleSave = () => {
     const i = parseInt(istri);
@@ -28,12 +33,52 @@ export default function SettingsScreen({ navigation }) {
     Alert.alert("Berhasil", "Tanggal gaji diperbarui.");
   };
 
+  const handleResetData = () => {
+    Alert.alert(
+      "Reset Semua Data",
+      "Semua transaksi, kantong, dan saldo akan dihapus permanen. Yakin?",
+      [
+        { text: "Batal", style: "cancel" },
+        {
+          text: "Reset",
+          style: "destructive",
+          onPress: async () => {
+            setIsResetting(true);
+            try {
+              const batch = writeBatch(db);
+              // Hapus semua transaksi
+              const txSnap = await getDocs(collection(db, "transactions"));
+              txSnap.forEach((doc) => batch.delete(doc.ref));
+              // Hapus semua budgets
+              const bSnap = await getDocs(collection(db, "budgets"));
+              bSnap.forEach((doc) => batch.delete(doc.ref));
+              // Hapus semua incomes
+              const iSnap = await getDocs(collection(db, "incomes"));
+              iSnap.forEach((doc) => batch.delete(doc.ref));
+              // Hapus main_cash
+              batch.delete(doc(db, "main_cash", "balance"));
+
+              await batch.commit();
+              Alert.alert(
+                "Berhasil",
+                "Semua data telah direset. Aplikasi akan memuat ulang data default.",
+              );
+            } catch (e) {
+              Alert.alert("Gagal", e.message);
+            } finally {
+              setIsResetting(false);
+            }
+          },
+        },
+      ],
+    );
+  };
+
   return (
     <ScrollView
       style={styles.container}
       contentContainerStyle={{ padding: spacing.lg }}
     >
-      {/* MENU NAVIGASI TAMBAHAN */}
       <Text style={styles.sectionTitle}>Menu Keuangan</Text>
 
       <TouchableOpacity
@@ -54,7 +99,7 @@ export default function SettingsScreen({ navigation }) {
         <View style={styles.menuIcon}>
           <Ionicons name="settings" size={20} color={colors.primary} />
         </View>
-        <Text style={styles.menuText}>Kelola Pos Anggaran</Text>
+        <Text style={styles.menuText}>Kelola Kantong</Text>
         <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
       </TouchableOpacity>
 
@@ -69,7 +114,6 @@ export default function SettingsScreen({ navigation }) {
         <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
       </TouchableOpacity>
 
-      {/* PENGATURAN SIKLUS GAJI */}
       <Text style={[styles.sectionTitle, { marginTop: spacing.xl }]}>
         Siklus Tanggal Gaji
       </Text>
@@ -86,7 +130,6 @@ export default function SettingsScreen({ navigation }) {
           onChangeText={setIstri}
           placeholder="25"
         />
-
         <Text style={[styles.label, { marginTop: 16 }]}>
           Tanggal Gaji Suami (1-31)
         </Text>
@@ -97,11 +140,22 @@ export default function SettingsScreen({ navigation }) {
           onChangeText={setSuami}
           placeholder="5"
         />
-
         <TouchableOpacity style={styles.btn} onPress={handleSave}>
           <Text style={styles.btnText}>Simpan Pengaturan</Text>
         </TouchableOpacity>
       </View>
+
+      <Text style={[styles.sectionTitle, { marginTop: spacing.xl }]}>
+        Zona Berbahaya
+      </Text>
+      <TouchableOpacity
+        style={styles.resetBtn}
+        onPress={handleResetData}
+        disabled={isResetting}
+      >
+        <Ionicons name="warning" size={20} color="#fff" />
+        <Text style={styles.resetBtnText}>Reset Semua Data</Text>
+      </TouchableOpacity>
     </ScrollView>
   );
 }
@@ -165,4 +219,15 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   btnText: { color: "#fff", fontSize: 14, fontWeight: "700" },
+  resetBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    backgroundColor: colors.danger,
+    paddingVertical: 14,
+    borderRadius: radius.md,
+    marginTop: spacing.md,
+  },
+  resetBtnText: { color: "#fff", fontWeight: "700", fontSize: 14 },
 });

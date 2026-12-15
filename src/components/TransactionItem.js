@@ -1,22 +1,28 @@
+// src/components/TransactionItem.js
 import React from "react";
 import { View, Text, StyleSheet, TouchableOpacity } from "react-native";
 import { colors, spacing, formatRp } from "../theme";
 import { useBudgets } from "../context/BudgetContext";
 
-const colorOf = (type) => {
-  if (type === "Pemasukan") return colors.income;
-  if (type === "Tabungan") return colors.saving;
-  return colors.expense;
-};
-
-const signOf = (type) => {
-  if (type === "Pemasukan") return "+";
-  if (type === "Tabungan") return "→";
-  return "-";
-};
-
 export default function TransactionItem({ tx, onDelete }) {
   const { labelOf } = useBudgets();
+
+  const colorOf = (type) => {
+    if (type === "Pemasukan") return colors.income;
+    if (type === "Alokasi") return colors.primary;
+    if (type === "Transfer") return colors.warning;
+    return colors.danger; // Pengeluaran
+  };
+
+  const signOf = (type) => {
+    if (type === "Pemasukan") return "+";
+    if (type === "Alokasi") return "→";
+    if (type === "Transfer") return "⇄";
+    return "-";
+  };
+
+  const fromLabel = tx.from ? labelOf(tx.from) : "-";
+  const toLabel = tx.to ? labelOf(tx.to) : "-";
 
   return (
     <View style={styles.row}>
@@ -24,10 +30,17 @@ export default function TransactionItem({ tx, onDelete }) {
         <View style={[styles.dot, { backgroundColor: colorOf(tx.type) }]} />
         <View style={{ flex: 1 }}>
           <Text style={styles.title} numberOfLines={1}>
-            {labelOf(tx.category)}
+            {tx.type} · {formatRp(tx.amount)}
           </Text>
           <Text style={styles.sub} numberOfLines={1}>
-            {tx.date} · {tx.pic ? `${tx.pic}` : "-"} · {tx.note || tx.type}
+            {tx.type === "Pemasukan"
+              ? `Ke: ${toLabel}`
+              : tx.type === "Pengeluaran"
+                ? `Dari: ${fromLabel}`
+                : `${fromLabel} → ${toLabel}`}
+          </Text>
+          <Text style={styles.sub} numberOfLines={1}>
+            {tx.date} · {tx.pic} · {tx.note || "-"}
           </Text>
         </View>
       </View>
@@ -61,7 +74,7 @@ const styles = StyleSheet.create({
     marginRight: spacing.sm,
   },
   dot: { width: 10, height: 10, borderRadius: 5, marginRight: spacing.sm },
-  title: { fontSize: 14, fontWeight: "600", color: colors.text },
+  title: { fontSize: 13, fontWeight: "700", color: colors.text },
   sub: { fontSize: 11, color: colors.textMuted, marginTop: 2 },
   amount: { fontSize: 13, fontWeight: "700" },
   delete: { fontSize: 10, color: colors.danger, marginTop: 2 },

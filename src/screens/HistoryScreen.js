@@ -1,5 +1,5 @@
 // src/screens/HistoryScreen.js
-import React, { useCallback, useState } from "react";
+import React, { useState, useCallback } from "react";
 import {
   View,
   Text,
@@ -12,57 +12,31 @@ import { useFocusEffect } from "@react-navigation/native";
 import Card from "../components/Card";
 import TransactionItem from "../components/TransactionItem";
 import { colors, spacing, radius } from "../theme";
-import { loadTransactions, deleteTransaction } from "../storage";
+import { deleteTransaction } from "../storage";
+import { useBudgets } from "../context/BudgetContext";
 
 export default function HistoryScreen() {
-  const [txs, setTxs] = useState([]);
-  const [filter, setFilter] = useState("Semua"); // Semua | Suami | Istri
-
-  // Fungsi untuk mengambil data terbaru dari Firebase
-  const refresh = useCallback(() => {
-    loadTransactions().then(setTxs);
-  }, []);
-
-  useFocusEffect(refresh);
+  const { transactions } = useBudgets();
+  const [filter, setFilter] = useState("Semua");
 
   const handleDelete = (id) => {
-    Alert.alert(
-      "Hapus Transaksi",
-      "Yakin ingin menghapus transaksi ini dari Cloud?",
-      [
-        { text: "Batal", style: "cancel" },
-        {
-          text: "Hapus",
-          style: "destructive",
-          onPress: async () => {
-            // Panggil fungsi hapus ke Firebase
-            const success = await deleteTransaction(id);
-
-            if (success) {
-              // Jika berhasil, ambil ulang data dari Firebase agar list terupdate
-              refresh();
-            } else {
-              Alert.alert("Error", "Gagal menghapus data dari server.");
-            }
-          },
+    Alert.alert("Hapus Transaksi", "Yakin ingin menghapus transaksi ini?", [
+      { text: "Batal", style: "cancel" },
+      {
+        text: "Hapus",
+        style: "destructive",
+        onPress: async () => {
+          const success = await deleteTransaction(id);
+          if (!success) Alert.alert("Error", "Gagal menghapus data.");
         },
-      ],
-    );
+      },
+    ]);
   };
 
-  // Filter berdasarkan PIC (Suami/Istri)
   const filteredTxs =
-    filter === "Semua" ? txs : txs.filter((t) => t.pic === filter);
-
-  // Kelompokkan data berdasarkan Periode Siklus
-  const grouped = {};
-  // Pastikan filteredTxs adalah array sebelum melakukan forEach
-  if (Array.isArray(filteredTxs)) {
-    filteredTxs.forEach((t) => {
-      if (!grouped[t.period]) grouped[t.period] = [];
-      grouped[t.period].push(t);
-    });
-  }
+    filter === "Semua"
+      ? transactions
+      : transactions.filter((t) => t.pic === filter);
 
   return (
     <ScrollView
@@ -71,7 +45,6 @@ export default function HistoryScreen() {
     >
       <Text style={styles.title}>Riwayat Transaksi</Text>
 
-      {/* Filter per orang */}
       <View style={styles.filterRow}>
         {["Semua", "Suami", "Istri"].map((f) => (
           <TouchableOpacity
@@ -91,18 +64,15 @@ export default function HistoryScreen() {
         ))}
       </View>
 
-      {Object.keys(grouped).length === 0 && (
-        <Text style={styles.empty}>Belum ada transaksi yang tercatat.</Text>
+      {filteredTxs.length === 0 && (
+        <Text style={styles.empty}>Belum ada transaksi.</Text>
       )}
 
-      {Object.keys(grouped).map((p) => (
-        <Card key={p}>
-          <Text style={styles.period}>{p}</Text>
-          {grouped[p].map((tx) => (
-            <TransactionItem key={tx.id} tx={tx} onDelete={handleDelete} />
-          ))}
-        </Card>
-      ))}
+      <Card>
+        {filteredTxs.map((tx) => (
+          <TransactionItem key={tx.id} tx={tx} onDelete={handleDelete} />
+        ))}
+      </Card>
     </ScrollView>
   );
 }
@@ -131,12 +101,6 @@ const styles = StyleSheet.create({
   },
   filterText: { fontSize: 12, fontWeight: "600", color: colors.text },
   filterTextActive: { color: "#fff" },
-  period: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: colors.primary,
-    marginBottom: spacing.sm,
-  },
   empty: {
     fontSize: 13,
     color: colors.textMuted,
