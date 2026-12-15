@@ -1,0 +1,13 @@
+{
+  "build": {
+    "preview": {
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "FIREBASE_CONFIG_JSON": "{\"apiKey\":\"AIzaSyBPVPtatmD80DHEcI5TbshLCqf3Fy3AzeU\",\"authDomain\":\"couple-management-24c5c.firebaseapp.com\",\"projectId\":\"couple-management-24c5c\",\"storageBucket\":\"couple-management-24c5c.firebasestorage.app\",\"messagingSenderId\":\"226609225567\",\"appId\":\"1:226609225567:web:5492e011ebc06fb07a60ea\"}"
+      }
+    }
+  }
+}
