@@ -11,13 +11,13 @@ Fitur: Login Google, file backup .json otomatis terunggah ke Drive, restore dari
 Status: Belum dimulai.
 
 🔴 Tahap 3: Dinamisasi Firebase (Tanpa Hardcode)
-Tujuan: Pengguna bisa memasukkan konfigurasi Firebase sendiri dari dalam aplikasi.
+Tujuan: Pengguna bisa memasukkan konfigurasi Firebase sendiri dari dalam aplikasi
 Fitur: Form input apiKey, projectId, dll di Pengaturan. Konfigurasi disimpan di AsyncStorage.
 Status: Belum dimulai.
 
 🔄 Tahap 4: Build Lokal (Offline)
 Tujuan: Melepas ketergantungan dari Cloud Build Expo jika kuota habis.
-Catatan: Laptop (i5 Ultra 125H, 24GB RAM) sudah mumpuni. Perlu setup Android Studio, JDK, dan Gradle.
+Catatan: Laptop (i5 Ultra 125H, 24GB RAM) sudah mumpuni. Perlu setup Android Studio JDK, dan Gradle.
 Status: Belum dimulai.
 
 🧹 Tahap 5: Penyempurnaan UI/UX & Fitur Tambahan
