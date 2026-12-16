@@ -1,5 +1,5 @@
 // src/screens/DashboardScreen.js
-import React, { useState, useCallback } from "react";
+import React, { useState, useCallback, useMemo } from "react";
 import {
   View,
   Text,
@@ -9,7 +9,6 @@ import {
   TouchableOpacity,
   RefreshControl,
 } from "react-native";
-import { useFocusEffect } from "@react-navigation/native";
 import { Ionicons } from "@expo/vector-icons";
 import Card from "../components/Card";
 import ProgressBar from "../components/ProgressBar";
@@ -23,10 +22,11 @@ export default function DashboardScreen({ navigation }) {
   const { tglGajiIstri } = useSettings();
   const {
     budgets,
+    incomes,
+    transactions,
     mainCash,
     totalEnvelopeBalance,
     calculateEnvelopeBalance,
-    transactions,
   } = useBudgets();
 
   const [refreshing, setRefreshing] = useState(false);
@@ -41,6 +41,17 @@ export default function DashboardScreen({ navigation }) {
   }, []);
 
   const totalWealth = mainCash + totalEnvelopeBalance;
+
+  // Rekap pemasukan per sumber (PIC)
+  const incomeByPic = useMemo(() => {
+    const filtered = transactions.filter(
+      (t) => t.period === period && t.type === "Pemasukan",
+    );
+    return filtered.reduce((acc, t) => {
+      acc[t.pic] = (acc[t.pic] || 0) + Number(t.amount);
+      return acc;
+    }, {});
+  }, [transactions, period]);
 
   return (
     <ScrollView
@@ -80,6 +91,24 @@ export default function DashboardScreen({ navigation }) {
           </View>
         </View>
       </View>
+
+      {/* REKAP PEMASUKAN PER SUMBER */}
+      <Card>
+        <Text style={styles.sectionTitle}>Rekap Pemasukan ({period})</Text>
+        {Object.keys(incomeByPic).length === 0 && (
+          <Text style={styles.subMuted}>
+            Belum ada pemasukan di periode ini.
+          </Text>
+        )}
+        {Object.keys(incomeByPic).map((pic) => (
+          <View key={pic} style={styles.rowBetween}>
+            <Text style={styles.itemLabel}>
+              {pic === "Suami" ? "👨 Suami" : "👩 Istri"}
+            </Text>
+            <Text style={styles.itemValue}>{formatRp(incomeByPic[pic])}</Text>
+          </View>
+        ))}
+      </Card>
 
       {/* DAFTAR KANTONG */}
       <Text style={styles.sectionTitle}>

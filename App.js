@@ -1,6 +1,8 @@
 // App.js
-import React from "react";
+import React, { useState, useEffect, useCallback } from "react";
+import { View } from "react-native";
 import { StatusBar } from "expo-status-bar";
+import * as SplashScreen from "expo-splash-screen";
 import { NavigationContainer } from "@react-navigation/native";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
@@ -13,21 +15,22 @@ import { BudgetProvider } from "./src/context/BudgetContext";
 import { SettingsProvider } from "./src/context/SettingsContext";
 
 // Screens
+import SplashScreenKustom from "./src/screens/SplashScreen"; // <-- Layar Splash Kustom
 import DashboardScreen from "./src/screens/DashboardScreen";
 import AddTransactionScreen from "./src/screens/AddTransactionScreen";
 import ReportScreen from "./src/screens/ReportScreen";
 import HistoryScreen from "./src/screens/HistoryScreen";
-import PosDetailScreen from "./src/screens/PosDetailScreen"; // IMPORT HALAMAN BARU
-
+import PosDetailScreen from "./src/screens/PosDetailScreen";
 import SettingsScreen from "./src/screens/SettingsScreen";
-import BudgetScreen from "./src/screens/BudgetScreen";
 import ManageBudgetScreen from "./src/screens/ManageBudgetScreen";
 import SalaryFlowScreen from "./src/screens/SalaryFlowScreen";
+
+// Tahan splash screen native agar tidak langsung hilang
+SplashScreen.preventAutoHideAsync();
 
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
 
-// Stack untuk Dashboard agar bisa masuk ke Detail Pos
 function DashboardStack() {
   return (
     <Stack.Navigator
@@ -45,13 +48,12 @@ function DashboardStack() {
       <Stack.Screen
         name="PosDetail"
         component={PosDetailScreen}
-        options={{ title: "Detail Pos" }}
+        options={{ title: "Detail Kantong" }}
       />
     </Stack.Navigator>
   );
 }
 
-// Stack untuk Pengaturan
 function SettingsStack() {
   return (
     <Stack.Navigator
@@ -68,13 +70,13 @@ function SettingsStack() {
       />
       <Stack.Screen
         name="PosAnggaran"
-        component={BudgetScreen}
-        options={{ title: "Pos Anggaran" }}
+        component={ManageBudgetScreen}
+        options={{ title: "Kelola Kantong" }}
       />
       <Stack.Screen
         name="KelolaPos"
         component={ManageBudgetScreen}
-        options={{ title: "Kelola Pos" }}
+        options={{ title: "Kelola Kantong" }}
       />
       <Stack.Screen
         name="AlurGaji"
@@ -86,6 +88,21 @@ function SettingsStack() {
 }
 
 export default function App() {
+  const [showSplash, setShowSplash] = useState(true);
+
+  useEffect(() => {
+    // Sembunyikan splash screen native setelah komponen siap
+    SplashScreen.hideAsync();
+  }, []);
+
+  const handleSplashFinish = useCallback(() => {
+    setShowSplash(false);
+  }, []);
+
+  if (showSplash) {
+    return <SplashScreenKustom onFinish={handleSplashFinish} />;
+  }
+
   return (
     <SettingsProvider>
       <UserProvider>
@@ -94,7 +111,7 @@ export default function App() {
             <StatusBar style="light" />
             <Tab.Navigator
               screenOptions={({ route }) => ({
-                headerShown: false, // Sembunyikan header Tab utama, karena Stack sudah punya
+                headerShown: false,
                 tabBarActiveTintColor: colors.primary,
                 tabBarInactiveTintColor: colors.textMuted,
                 tabBarStyle: { borderTopColor: colors.border },

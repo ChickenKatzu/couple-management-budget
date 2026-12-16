@@ -60,7 +60,6 @@ export function BudgetProvider({ children }) {
           });
           await batch.commit();
         }
-        // Pastikan dokumen main_cash/balance ada
         const mainCashRef = doc(db, MAIN_CASH_COLLECTION, MAIN_CASH_DOC);
         const mainCashSnap = await getDoc(mainCashRef);
         if (!mainCashSnap.exists()) {
@@ -94,18 +93,36 @@ export function BudgetProvider({ children }) {
       query(collection(db, TX_COLLECTION), orderBy("createdAt", "desc")),
       (snapshot) => {
         if (isMounted) {
-          setTransactions(
-            snapshot.docs.map((d) => ({ id: d.id, ...d.data() })),
-          );
+          const txs = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+          setTransactions(txs);
           setReady(true);
+          // Hitung ulang mainCash setiap kali transaksi berubah
+          // (ini akan meng-override nilai dari onSnapshot mainCash)
+          const calculatedCash = txs.reduce((total, tx) => {
+            const amt = Number(tx.amount || 0);
+            if (tx.type === "Pemasukan" && tx.to === "main_cash")
+              return total + amt;
+            if (tx.type === "Alokasi" && tx.from === "main_cash")
+              return total - amt;
+            if (tx.type === "Pengeluaran" && tx.from === "main_cash")
+              return total - amt;
+            if (tx.type === "Transfer" && tx.to === "main_cash")
+              return total + amt;
+            if (tx.type === "Transfer" && tx.from === "main_cash")
+              return total - amt;
+            return total;
+          }, 0);
+          setMainCash(calculatedCash);
         }
       },
     );
     const unsubMainCash = onSnapshot(
       doc(db, MAIN_CASH_COLLECTION, MAIN_CASH_DOC),
       (docSnap) => {
+        // Kita tidak lagi mengandalkan nilai dari dokumen ini untuk state,
+        // karena kita hitung ulang dari transaksi. Tapi ini tetap berguna untuk update dokumen.
         if (isMounted && docSnap.exists()) {
-          setMainCash(docSnap.data().balance || 0);
+          // Optional: bisa diabaikan karena kita hitung dari transaksi
         }
       },
     );
@@ -141,7 +158,18 @@ export function BudgetProvider({ children }) {
     [transactions],
   );
 
-  // --- 3. RECORD TRANSACTION DENGAN VALIDASI YANG TEPAT ---
+  // --- 3. FUNGSI UNTUK MENULIS ULANG MAIN CASH KE FIRESTORE ---
+  const syncMainCashToFirestore = useCallback(async (newBalance) => {
+    const ref = doc(db, MAIN_CASH_COLLECTION, MAIN_CASH_DOC);
+    const snap = await getDoc(ref);
+    if (!snap.exists()) {
+      await setDoc(ref, { balance: newBalance });
+    } else {
+      await updateDoc(ref, { balance: newBalance });
+    }
+  }, []);
+
+  // --- 4. RECORD TRANSACTION (Validasi pakai hitungan dari transaksi) ---
   const recordTransaction = useCallback(
     async ({
       type,
@@ -157,21 +185,30 @@ export function BudgetProvider({ children }) {
         const amt = Number(amount);
         if (!amt || amt <= 0) throw new Error("Nominal tidak valid");
 
-        // Validasi saldo
-        if (type === "Alokasi") {
-          if (from === "main_cash" && mainCash < amt)
+        // Hitung saldo main cash secara langsung dari transaksi saat ini
+        const currentMainCash = transactions.reduce((total, tx) => {
+          const a = Number(tx.amount || 0);
+          if (tx.type === "Pemasukan" && tx.to === "main_cash")
+            return total + a;
+          if (tx.type === "Alokasi" && tx.from === "main_cash")
+            return total - a;
+          if (tx.type === "Pengeluaran" && tx.from === "main_cash")
+            return total - a;
+          if (tx.type === "Transfer" && tx.to === "main_cash") return total + a;
+          if (tx.type === "Transfer" && tx.from === "main_cash")
+            return total - a;
+          return total;
+        }, 0);
+
+        // Validasi
+        if (
+          type === "Alokasi" ||
+          type === "Pengeluaran" ||
+          type === "Transfer"
+        ) {
+          if (from === "main_cash" && currentMainCash < amt)
             throw new Error("Saldo Kas Utama tidak cukup!");
-        } else if (type === "Pengeluaran") {
-          if (from === "main_cash" && mainCash < amt)
-            throw new Error("Saldo Kas Utama tidak cukup!");
-          if (from !== "main_cash") {
-            const bal = calculateEnvelopeBalance(from);
-            if (bal < amt) throw new Error("Saldo kantong tidak cukup!");
-          }
-        } else if (type === "Transfer") {
-          if (from === "main_cash" && mainCash < amt)
-            throw new Error("Saldo Kas Utama tidak cukup!");
-          if (from !== "main_cash") {
+          if (from !== "main_cash" && from !== null) {
             const bal = calculateEnvelopeBalance(from);
             if (bal < amt) throw new Error("Saldo kantong tidak cukup!");
           }
@@ -190,33 +227,67 @@ export function BudgetProvider({ children }) {
           createdAt: new Date().toISOString(),
         });
 
-        // Update main_cash jika perlu
-        const mainCashRef = doc(db, MAIN_CASH_COLLECTION, MAIN_CASH_DOC);
-        let cashDelta = 0;
-        if (type === "Pemasukan" && to === "main_cash") cashDelta = amt;
-        if (type === "Alokasi" && from === "main_cash") cashDelta = -amt;
-        if (type === "Pengeluaran" && from === "main_cash") cashDelta = -amt;
-        if (type === "Transfer" && to === "main_cash") cashDelta = amt;
-        if (type === "Transfer" && from === "main_cash") cashDelta = -amt;
+        // Hitung ulang main cash setelah transaksi baru dan tulis ke Firestore
+        // (onSnapshot akan meng-update state, tapi kita juga tulis dokumennya agar konsisten)
+        let newMainCash = currentMainCash;
+        if (type === "Pemasukan" && to === "main_cash") newMainCash += amt;
+        if (type === "Alokasi" && from === "main_cash") newMainCash -= amt;
+        if (type === "Pengeluaran" && from === "main_cash") newMainCash -= amt;
+        if (type === "Transfer" && to === "main_cash") newMainCash += amt;
+        if (type === "Transfer" && from === "main_cash") newMainCash -= amt;
+        await syncMainCashToFirestore(newMainCash);
 
-        if (cashDelta !== 0) {
-          const snap = await getDoc(mainCashRef);
-          if (!snap.exists()) {
-            await setDoc(mainCashRef, { balance: cashDelta });
-          } else {
-            await updateDoc(mainCashRef, { balance: increment(cashDelta) });
-          }
-        }
         return true;
       } catch (error) {
         console.error("Error record transaction:", error);
         throw error;
       }
     },
-    [mainCash, calculateEnvelopeBalance],
+    [transactions, calculateEnvelopeBalance, syncMainCashToFirestore],
   );
 
-  // --- 4. CRUD BUDGET/INCOME (sama seperti sebelumnya) ---
+  // --- 5. FUNGSI HAPUS TRANSAKSI (YANG BARU, DENGAN REKALKULASI MAIN CASH) ---
+  const deleteTransaction = useCallback(
+    async (id) => {
+      try {
+        // Ambil transaksi yang akan dihapus untuk referensi
+        const txRef = doc(db, TX_COLLECTION, id);
+        const txSnap = await getDoc(txRef);
+        if (!txSnap.exists()) throw new Error("Transaksi tidak ditemukan");
+        const deletedTx = txSnap.data();
+
+        // Hapus transaksi
+        await deleteDoc(txRef);
+
+        // Hitung ulang main cash setelah penghapusan
+        // Kita harus hitung dari state transactions yang sudah tidak termasuk transaksi yang dihapus.
+        // Karena state transactions mungkin belum ter-update secara sinkron, kita hitung manual.
+        const remainingTxs = transactions.filter((t) => t.id !== id);
+        let newMainCash = remainingTxs.reduce((total, tx) => {
+          const a = Number(tx.amount || 0);
+          if (tx.type === "Pemasukan" && tx.to === "main_cash")
+            return total + a;
+          if (tx.type === "Alokasi" && tx.from === "main_cash")
+            return total - a;
+          if (tx.type === "Pengeluaran" && tx.from === "main_cash")
+            return total - a;
+          if (tx.type === "Transfer" && tx.to === "main_cash") return total + a;
+          if (tx.type === "Transfer" && tx.from === "main_cash")
+            return total - a;
+          return total;
+        }, 0);
+
+        await syncMainCashToFirestore(newMainCash);
+        return true;
+      } catch (error) {
+        console.error("Error delete transaction:", error);
+        return false;
+      }
+    },
+    [transactions, syncMainCashToFirestore],
+  );
+
+  // --- 6. CRUD BUDGET/INCOME (sama) ---
   const addBudget = useCallback(async (item) => {
     const { id, ...newItem } = item;
     await addDoc(collection(db, BUDGET_COLLECTION), newItem);
@@ -276,6 +347,7 @@ export function BudgetProvider({ children }) {
         totalEnvelopeBalance,
         recordTransaction,
         calculateEnvelopeBalance,
+        deleteTransaction, // <-- Sertakan deleteTransaction
         addBudget,
         updateBudget,
         deleteBudget,

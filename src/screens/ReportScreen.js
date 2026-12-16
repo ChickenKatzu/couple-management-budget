@@ -9,8 +9,8 @@ import {
   Alert,
   Dimensions,
   ActivityIndicator,
+  RefreshControl,
 } from "react-native";
-import { useFocusEffect } from "@react-navigation/native";
 import { PieChart } from "react-native-chart-kit";
 import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
@@ -18,17 +18,34 @@ import * as XLSX from "xlsx";
 import { Ionicons } from "@expo/vector-icons";
 
 import Card from "../components/Card";
+import PeriodSelector from "../components/PeriodSelector";
 import { colors, spacing, radius, formatRp } from "../theme";
 import { useBudgets } from "../context/BudgetContext";
+import { useSettings } from "../context/SettingsContext";
+import { getPeriodKey, buildPeriods } from "../constants";
 
 const screenWidth = Dimensions.get("window").width;
 
 export default function ReportScreen() {
   const { budgets, transactions, calculateEnvelopeBalance, labelOf } =
     useBudgets();
+  const { tglGajiIstri } = useSettings();
+  const [period, setPeriod] = useState(
+    getPeriodKey(new Date().toISOString(), tglGajiIstri),
+  );
   const [isExporting, setIsExporting] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const periods = buildPeriods();
 
-  // Data Pie: distribusi saldo antar kantong
+  const onRefresh = useCallback(() => {
+    setRefreshing(true);
+    setTimeout(() => setRefreshing(false), 1000);
+  }, []);
+
+  // Filter transaksi berdasarkan periode
+  const periodTxs = transactions.filter((t) => t.period === period);
+
+  // Data Pie: distribusi saldo antar kantong saat ini (bukan per periode)
   const pieData = useMemo(() => {
     const colorsList = [
       "#0F766E",
@@ -55,17 +72,14 @@ export default function ReportScreen() {
       .filter((x) => x !== null);
   }, [budgets, calculateEnvelopeBalance]);
 
-  // Riwayat transaksi terbaru (20 terakhir)
-  const recentTxs = transactions.slice(0, 20);
-
-  // Fungsi Export Excel (Disesuaikan dengan field from/to)
+  // Fungsi Export Excel (hanya transaksi pada periode terpilih)
   const handleExportExcel = async () => {
-    if (transactions.length === 0)
-      return Alert.alert("Belum ada data untuk di-export");
+    if (periodTxs.length === 0)
+      return Alert.alert("Belum ada data untuk di-export di periode ini");
 
     setIsExporting(true);
     try {
-      const dataToExport = transactions.map((t) => ({
+      const dataToExport = periodTxs.map((t) => ({
         Tanggal: t.date,
         Jenis: t.type,
         Dari: t.from ? labelOf(t.from) : "-",
@@ -80,7 +94,7 @@ export default function ReportScreen() {
       XLSX.utils.book_append_sheet(wb, ws, "Transaksi");
 
       const wbout = XLSX.write(wb, { type: "base64", bookType: "xlsx" });
-      const file = new File(Paths.cache, "Laporan_Keuangan.xlsx");
+      const file = new File(Paths.cache, `Laporan_${period}.xlsx`);
       file.write(wbout, { encoding: "base64" });
 
       if (await Sharing.isAvailableAsync()) {
@@ -103,8 +117,22 @@ export default function ReportScreen() {
     <ScrollView
       style={styles.container}
       contentContainerStyle={{ padding: spacing.lg, paddingBottom: 40 }}
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={onRefresh}
+          colors={[colors.primary]}
+        />
+      }
     >
       <Text style={styles.title}>Laporan & Analitik</Text>
+
+      <Text style={styles.label}>Pilih Siklus Bulan</Text>
+      <PeriodSelector
+        currentPeriod={period}
+        periods={periods}
+        onChangePeriod={setPeriod}
+      />
 
       <Card style={{ alignItems: "center", paddingHorizontal: 0 }}>
         {pieData.length > 0 ? (
@@ -124,8 +152,8 @@ export default function ReportScreen() {
         )}
       </Card>
 
-      <Text style={styles.sectionTitle}>Riwayat Transaksi Terbaru</Text>
-      {recentTxs.map((tx) => (
+      <Text style={styles.sectionTitle}>Riwayat Transaksi ({period})</Text>
+      {periodTxs.slice(0, 20).map((tx) => (
         <Card key={tx.id} style={styles.txCard}>
           <View style={styles.rowBetween}>
             <View style={{ flex: 1 }}>
@@ -163,7 +191,9 @@ export default function ReportScreen() {
         ) : (
           <>
             <Ionicons name="download-outline" size={20} color="#fff" />
-            <Text style={styles.exportText}>Export Semua Data ke Excel</Text>
+            <Text style={styles.exportText}>
+              Export Data ({period}) ke Excel
+            </Text>
           </>
         )}
       </TouchableOpacity>
@@ -187,6 +217,13 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     color: colors.text,
     marginBottom: spacing.lg,
+  },
+  label: {
+    fontSize: 12,
+    color: colors.textMuted,
+    fontWeight: "600",
+    marginBottom: spacing.sm,
+    marginTop: spacing.md,
   },
   sectionTitle: {
     fontSize: 15,

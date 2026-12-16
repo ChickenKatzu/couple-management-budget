@@ -7,17 +7,30 @@ import {
   StyleSheet,
   Alert,
   TouchableOpacity,
+  RefreshControl,
 } from "react-native";
-import { useFocusEffect } from "@react-navigation/native";
 import Card from "../components/Card";
 import TransactionItem from "../components/TransactionItem";
+import PeriodSelector from "../components/PeriodSelector";
 import { colors, spacing, radius } from "../theme";
-import { deleteTransaction } from "../storage";
+import { getPeriodKey, buildPeriods } from "../constants";
 import { useBudgets } from "../context/BudgetContext";
+import { useSettings } from "../context/SettingsContext";
 
 export default function HistoryScreen() {
-  const { transactions } = useBudgets();
-  const [filter, setFilter] = useState("Semua");
+  const { transactions, deleteTransaction } = useBudgets(); // <-- Ambil dari context
+  const { tglGajiIstri } = useSettings();
+  const [filterPic, setFilterPic] = useState("Semua");
+  const [period, setPeriod] = useState(
+    getPeriodKey(new Date().toISOString(), tglGajiIstri),
+  );
+  const [refreshing, setRefreshing] = useState(false);
+  const periods = buildPeriods();
+
+  const onRefresh = useCallback(() => {
+    setRefreshing(true);
+    setTimeout(() => setRefreshing(false), 1000);
+  }, []);
 
   const handleDelete = (id) => {
     Alert.alert("Hapus Transaksi", "Yakin ingin menghapus transaksi ini?", [
@@ -33,29 +46,46 @@ export default function HistoryScreen() {
     ]);
   };
 
-  const filteredTxs =
-    filter === "Semua"
-      ? transactions
-      : transactions.filter((t) => t.pic === filter);
+  const filteredTxs = transactions.filter((tx) => {
+    const matchPeriod = tx.period === period;
+    const matchPic = filterPic === "Semua" || tx.pic === filterPic;
+    return matchPeriod && matchPic;
+  });
 
   return (
     <ScrollView
       style={styles.container}
       contentContainerStyle={{ padding: spacing.lg, paddingBottom: 40 }}
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={onRefresh}
+          colors={[colors.primary]}
+        />
+      }
     >
       <Text style={styles.title}>Riwayat Transaksi</Text>
-
+      <Text style={styles.label}>Pilih Siklus Bulan</Text>
+      <PeriodSelector
+        currentPeriod={period}
+        periods={periods}
+        onChangePeriod={setPeriod}
+      />
+      <Text style={styles.label}>Filter PIC</Text>
       <View style={styles.filterRow}>
         {["Semua", "Suami", "Istri"].map((f) => (
           <TouchableOpacity
             key={f}
-            onPress={() => setFilter(f)}
-            style={[styles.filterBtn, filter === f && styles.filterBtnActive]}
+            onPress={() => setFilterPic(f)}
+            style={[
+              styles.filterBtn,
+              filterPic === f && styles.filterBtnActive,
+            ]}
           >
             <Text
               style={[
                 styles.filterText,
-                filter === f && styles.filterTextActive,
+                filterPic === f && styles.filterTextActive,
               ]}
             >
               {f}
@@ -65,7 +95,7 @@ export default function HistoryScreen() {
       </View>
 
       {filteredTxs.length === 0 && (
-        <Text style={styles.empty}>Belum ada transaksi.</Text>
+        <Text style={styles.empty}>Belum ada transaksi di periode ini.</Text>
       )}
 
       <Card>
@@ -84,6 +114,13 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     color: colors.text,
     marginBottom: spacing.md,
+  },
+  label: {
+    fontSize: 12,
+    color: colors.textMuted,
+    fontWeight: "600",
+    marginBottom: spacing.sm,
+    marginTop: spacing.md,
   },
   filterRow: { flexDirection: "row", gap: 8, marginBottom: spacing.lg },
   filterBtn: {

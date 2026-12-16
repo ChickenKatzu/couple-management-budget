@@ -2,28 +2,26 @@
   "expo": {
     "name": "Keuangan Rumah Tangga",
     "slug": "keuangan-app",
-    "version": "1.5.0",
+    "version": "2.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "assetBundlePatterns": [
-      "**/*"
-    ],
+    "assetBundlePatterns": ["**/*"],
     "plugins": [
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#0F766E",
-          "image": "./assets/splash.png",
-          "imageWidth": 200
+          "backgroundColor": "#4A7C59",
+          "image": "./assets/icon.png",
+          "resizeMode": "cover",
+          "imageWidth": 1080
         }
       ]
     ],
     "android": {
       "package": "com.keuangan.rumahtangga",
-      "permissions": [
-        "INTERNET"
-      ]
+      "versionCode": 2,
+      "permissions": ["INTERNET"]
     },
     "ios": {
       "supportsTablet": true

@@ -16,6 +16,7 @@ import { colors, spacing, radius } from "../theme";
 import { useBudgets } from "../context/BudgetContext";
 import EnvelopePicker from "./EnvelopePicker";
 import CalculatorInput from "./CalculatorInput";
+import UserSwitcher from "./UserSwitcher"; // <-- TAMBAHKAN IMPORT INI
 import { getPeriodKey } from "../constants";
 import { useUser } from "../context/UserContext";
 import { useSettings } from "../context/SettingsContext";
@@ -56,7 +57,7 @@ export default function TransactionActionModal({
       amount: Number(amount),
       date,
       period,
-      pic: currentUser,
+      pic: currentUser, // <-- Mengambil dari UserSwitcher
       note: note.trim(),
     };
 
@@ -109,6 +110,9 @@ export default function TransactionActionModal({
           </View>
 
           <ScrollView>
+            {/* TAMBAHKAN USER SWITCHER DI SINI */}
+            <UserSwitcher />
+
             {actionType === "Alokasi" && (
               <EnvelopePicker
                 label="Kantong Tujuan"
@@ -164,7 +168,7 @@ export default function TransactionActionModal({
               style={styles.input}
               value={note}
               onChangeText={setNote}
-              placeholder="mis. gaji bulanan"
+              placeholder="mis. belanja bulanan"
             />
 
             <TouchableOpacity
