@@ -13,6 +13,7 @@ import { colors } from "./src/theme";
 import { UserProvider } from "./src/context/UserContext";
 import { BudgetProvider } from "./src/context/BudgetContext";
 import { SettingsProvider } from "./src/context/SettingsContext";
+import { PrivacyProvider } from "./src/context/PrivacyContext";
 
 // Screens
 import SplashScreenKustom from "./src/screens/SplashScreen"; // <-- Layar Splash Kustom
@@ -107,68 +108,70 @@ export default function App() {
     <SettingsProvider>
       <UserProvider>
         <BudgetProvider>
-          <NavigationContainer>
-            <StatusBar style="light" />
-            <Tab.Navigator
-              screenOptions={({ route }) => ({
-                headerShown: false,
-                tabBarActiveTintColor: colors.primary,
-                tabBarInactiveTintColor: colors.textMuted,
-                tabBarStyle: { borderTopColor: colors.border },
-                tabBarLabelStyle: { fontSize: 10, marginBottom: 4 },
-                tabBarIcon: ({ color, size }) => {
-                  let name = "home";
-                  if (route.name === "Dashboard") name = "home";
-                  else if (route.name === "Tambah") name = "add-circle";
-                  else if (route.name === "Laporan") name = "bar-chart";
-                  else if (route.name === "Riwayat") name = "time";
-                  else if (route.name === "Pengaturan") name = "settings";
-                  return <Ionicons name={name} size={size} color={color} />;
-                },
-              })}
-            >
-              <Tab.Screen
-                name="Dashboard"
-                component={DashboardStack}
-                options={{ title: "Home" }}
-              />
-              <Tab.Screen
-                name="Tambah"
-                component={AddTransactionScreen}
-                options={{
-                  title: "Tambah",
-                  headerShown: true,
-                  headerStyle: { backgroundColor: colors.primary },
-                  headerTintColor: "#fff",
-                }}
-              />
-              <Tab.Screen
-                name="Laporan"
-                component={ReportScreen}
-                options={{
-                  title: "Laporan",
-                  headerShown: true,
-                  headerStyle: { backgroundColor: colors.primary },
-                  headerTintColor: "#fff",
-                }}
-              />
-              <Tab.Screen
-                name="Riwayat"
-                component={HistoryScreen}
-                options={{
-                  title: "Riwayat",
-                  headerShown: true,
-                  headerStyle: { backgroundColor: colors.primary },
-                  headerTintColor: "#fff",
-                }}
-              />
-              <Tab.Screen
-                name="Pengaturan"
-                component={SettingsStack}
-                options={{ title: "Pengaturan" }}
-              />
-            </Tab.Navigator>
-          </NavigationContainer>
+          <PrivacyProvider>
+            <NavigationContainer>
+              <StatusBar style="light" />
+              <Tab.Navigator
+                screenOptions={({ route }) => ({
+                  headerShown: false,
+                  tabBarActiveTintColor: colors.primary,
+                  tabBarInactiveTintColor: colors.textMuted,
+                  tabBarStyle: { borderTopColor: colors.border },
+                  tabBarLabelStyle: { fontSize: 10, marginBottom: 4 },
+                  tabBarIcon: ({ color, size }) => {
+                    let name = "home";
+                    if (route.name === "Dashboard") name = "home";
+                    else if (route.name === "Tambah") name = "add-circle";
+                    else if (route.name === "Laporan") name = "bar-chart";
+                    else if (route.name === "Riwayat") name = "time";
+                    else if (route.name === "Pengaturan") name = "settings";
+                    return <Ionicons name={name} size={size} color={color} />;
+                  },
+                })}
+              >
+                <Tab.Screen
+                  name="Dashboard"
+                  component={DashboardStack}
+                  options={{ title: "Home" }}
+                />
+                <Tab.Screen
+                  name="Tambah"
+                  component={AddTransactionScreen}
+                  options={{
+                    title: "Tambah",
+                    headerShown: true,
+                    headerStyle: { backgroundColor: colors.primary },
+                    headerTintColor: "#fff",
+                  }}
+                />
+                <Tab.Screen
+                  name="Laporan"
+                  component={ReportScreen}
+                  options={{
+                    title: "Laporan",
+                    headerShown: true,
+                    headerStyle: { backgroundColor: colors.primary },
+                    headerTintColor: "#fff",
+                  }}
+                />
+                <Tab.Screen
+                  name="Riwayat"
+                  component={HistoryScreen}
+                  options={{
+                    title: "Riwayat",
+                    headerShown: true,
+                    headerStyle: { backgroundColor: colors.primary },
+                    headerTintColor: "#fff",
+                  }}
+                />
+                <Tab.Screen
+                  name="Pengaturan"
+                  component={SettingsStack}
+                  options={{ title: "Pengaturan" }}
+                />
+              </Tab.Navigator>
+            </NavigationContainer>
+          </PrivacyProvider>
         </BudgetProvider>
       </UserProvider>
     </SettingsProvider>

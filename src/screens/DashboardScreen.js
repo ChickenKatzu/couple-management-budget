@@ -5,7 +5,6 @@ import {
   Text,
   ScrollView,
   StyleSheet,
-  ActivityIndicator,
   TouchableOpacity,
   RefreshControl,
 } from "react-native";
@@ -13,13 +12,16 @@ import { Ionicons } from "@expo/vector-icons";
 import Card from "../components/Card";
 import ProgressBar from "../components/ProgressBar";
 import PeriodSelector from "../components/PeriodSelector";
-import { colors, spacing, radius, formatRp } from "../theme";
+import EyeButton from "../components/EyeButton";
+import { colors, spacing, radius, formatRp, formatRpPrivacy } from "../theme";
 import { getPeriodKey, buildPeriods } from "../constants";
 import { useBudgets } from "../context/BudgetContext";
 import { useSettings } from "../context/SettingsContext";
+import { usePrivacy } from "../context/PrivacyContext";
 
 export default function DashboardScreen({ navigation }) {
   const { tglGajiIstri } = useSettings();
+  const { isHidden } = usePrivacy();
   const {
     budgets,
     incomes,
@@ -42,7 +44,6 @@ export default function DashboardScreen({ navigation }) {
 
   const totalWealth = mainCash + totalEnvelopeBalance;
 
-  // Rekap pemasukan per sumber (PIC)
   const incomeByPic = useMemo(() => {
     const filtered = transactions.filter(
       (t) => t.period === period && t.type === "Pemasukan",
@@ -72,27 +73,30 @@ export default function DashboardScreen({ navigation }) {
         onChangePeriod={setPeriod}
       />
 
-      {/* KARTU TOTAL KEKAYAAN */}
       <View style={styles.heroCard}>
-        <Text style={styles.heroLabel}>Total Kekayaan (Kas + Kantong)</Text>
-        <Text style={styles.heroValue}>{formatRp(totalWealth)}</Text>
+        <View style={styles.heroHeader}>
+          <Text style={styles.heroLabel}>Total Kekayaan (Kas + Kantong)</Text>
+          <EyeButton size={22} color="#fff" />
+        </View>
+        <Text style={styles.heroValue}>
+          {formatRpPrivacy(totalWealth, isHidden)}
+        </Text>
         <View style={styles.heroRow}>
           <View style={{ flex: 1 }}>
             <Text style={styles.heroSubLabel}>Kas Utama</Text>
             <Text style={[styles.heroSubValue, { color: "#A7F3D0" }]}>
-              {formatRp(mainCash)}
+              {formatRpPrivacy(mainCash, isHidden)}
             </Text>
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.heroSubLabel}>Total di Kantong</Text>
             <Text style={[styles.heroSubValue, { color: "#BFDBFE" }]}>
-              {formatRp(totalEnvelopeBalance)}
+              {formatRpPrivacy(totalEnvelopeBalance, isHidden)}
             </Text>
           </View>
         </View>
       </View>
 
-      {/* REKAP PEMASUKAN PER SUMBER */}
       <Card>
         <Text style={styles.sectionTitle}>Rekap Pemasukan ({period})</Text>
         {Object.keys(incomeByPic).length === 0 && (
@@ -105,12 +109,13 @@ export default function DashboardScreen({ navigation }) {
             <Text style={styles.itemLabel}>
               {pic === "Suami" ? "👨 Suami" : "👩 Istri"}
             </Text>
-            <Text style={styles.itemValue}>{formatRp(incomeByPic[pic])}</Text>
+            <Text style={styles.itemValue}>
+              {formatRpPrivacy(incomeByPic[pic], isHidden)}
+            </Text>
           </View>
         ))}
       </Card>
 
-      {/* DAFTAR KANTONG */}
       <Text style={styles.sectionTitle}>
         Daftar Kantong (Klik untuk Detail)
       </Text>
@@ -141,12 +146,12 @@ export default function DashboardScreen({ navigation }) {
                     { color: balance < 0 ? colors.danger : colors.primary },
                   ]}
                 >
-                  {formatRp(balance)}
+                  {formatRpPrivacy(balance, isHidden)}
                 </Text>
               </View>
               <View style={[styles.rowBetween, { marginTop: 4 }]}>
                 <Text style={styles.subMuted}>
-                  Target Bulanan: {formatRp(target)}
+                  Target Bulanan: {formatRpPrivacy(target, isHidden)}
                 </Text>
                 <Text style={styles.subMuted}>
                   {(pct * 100).toFixed(0)}% terisi
@@ -174,6 +179,11 @@ const styles = StyleSheet.create({
     borderRadius: radius.xl,
     padding: spacing.xl,
     marginBottom: spacing.md,
+  },
+  heroHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
   },
   heroLabel: { color: "#CCFBF1", fontSize: 12, fontWeight: "600" },
   heroValue: { color: "#fff", fontSize: 30, fontWeight: "800", marginTop: 4 },
