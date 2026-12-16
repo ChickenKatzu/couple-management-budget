@@ -9,13 +9,16 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import Card from "../components/Card";
-import RefundModal from "../components/RefundModal"; // IMPORT MODAL BARU
-import { colors, spacing, radius, formatRp } from "../theme";
+import RefundModal from "../components/RefundModal";
+import EyeButton from "../components/EyeButton";
+import { colors, spacing, radius, formatRpPrivacy } from "../theme";
 import { useBudgets } from "../context/BudgetContext";
+import { usePrivacy } from "../context/PrivacyContext";
 
 export default function PosDetailScreen({ route }) {
   const { posKey, posLabel } = route.params;
   const { budgets, transactions, calculateEnvelopeBalance } = useBudgets();
+  const { isHidden } = usePrivacy();
   const [refundVisible, setRefundVisible] = useState(false);
 
   const budget = budgets.find((b) => b.id === posKey);
@@ -32,7 +35,10 @@ export default function PosDetailScreen({ route }) {
       contentContainerStyle={{ padding: spacing.lg, paddingBottom: 40 }}
     >
       <Card>
-        <Text style={styles.posTitle}>{posLabel}</Text>
+        <View style={styles.headerRow}>
+          <Text style={styles.posTitle}>{posLabel}</Text>
+          <EyeButton size={22} color={colors.text} />
+        </View>
         <View style={styles.rowBetween}>
           <View>
             <Text style={styles.label}>Saldo Saat Ini</Text>
@@ -42,12 +48,14 @@ export default function PosDetailScreen({ route }) {
                 { color: balance < 0 ? colors.danger : colors.text },
               ]}
             >
-              {formatRp(balance)}
+              {formatRpPrivacy(balance, isHidden)}
             </Text>
           </View>
           <View style={{ alignItems: "flex-end" }}>
             <Text style={styles.label}>Target Bulanan</Text>
-            <Text style={styles.value}>{formatRp(target)}</Text>
+            <Text style={styles.value}>
+              {formatRpPrivacy(target, isHidden)}
+            </Text>
           </View>
         </View>
         <TouchableOpacity
@@ -78,7 +86,8 @@ export default function PosDetailScreen({ route }) {
                   { color: tx.to === posKey ? colors.income : colors.danger },
                 ]}
               >
-                {tx.to === posKey ? "+" : "-"} {formatRp(tx.amount)}
+                {tx.to === posKey ? "+" : "-"}{" "}
+                {formatRpPrivacy(tx.amount, isHidden)}
               </Text>
             </View>
           </Card>
@@ -97,12 +106,13 @@ export default function PosDetailScreen({ route }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
-  posTitle: {
-    fontSize: 20,
-    fontWeight: "800",
-    color: colors.text,
+  headerRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     marginBottom: spacing.md,
   },
+  posTitle: { fontSize: 20, fontWeight: "800", color: colors.text },
   rowBetween: {
     flexDirection: "row",
     justifyContent: "space-between",
