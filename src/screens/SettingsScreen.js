@@ -10,10 +10,11 @@ import {
   ScrollView,
   Linking,
 } from "react-native"; // <-- TAMBAH Linking
+import RemoveAdsButton from "../components/RemoveAdsButton";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, spacing, radius } from "../theme";
 import { useSettings } from "../context/SettingsContext";
-import { useBudgets } from "../context/BudgetContext";
+// import { useBudgets } from "../context/BudgetContext";
 import {
   getSavedFirebaseConfig,
   saveFirebaseConfig,
@@ -311,6 +312,12 @@ export default function SettingsScreen({ navigation }) {
           </View>
         </View>
       )}
+
+      <Text style={[styles.sectionTitle, { marginTop: spacing.xl }]}>
+        Hapus Iklan
+      </Text>
+      <Text style={styles.sub}>Beli sekali, iklan hilang selamanya.</Text>
+      <RemoveAdsButton />
 
       <Text style={[styles.sectionTitle, { marginTop: spacing.xl }]}>
         Zona Berbahaya

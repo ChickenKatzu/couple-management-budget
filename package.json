@@ -4,7 +4,7 @@
   "main": "node_modules/expo/AppEntry.js",
   "scripts": {
     "start": "expo start",
-    "android": "expo start --android",
+    "android": "expo run:android",
     "build:apk": "eas build -p android --profile preview"
   },
   "dependencies": {
@@ -16,8 +16,11 @@
     "@react-navigation/native-stack": "^6.11.0",
     "babel-preset-expo": "~58.0.0",
     "expo": "^58.1.2",
+    "expo-build-properties": "~58.0.12",
+    "expo-dev-client": "~58.0.23",
     "expo-file-system": "~58.0.17",
     "expo-font": "~58.0.12",
+    "expo-iap": "^6.7.3",
     "expo-sharing": "~58.0.24",
     "expo-splash-screen": "~58.0.15",
     "expo-status-bar": "~58.0.6",
@@ -26,6 +29,7 @@
     "react-native": "0.88.2",
     "react-native-chart-kit": "^7.0.4",
     "react-native-gesture-handler": "~3.3.0",
+    "react-native-google-mobile-ads": "^17.6.0",
     "react-native-safe-area-context": "~5.11.1",
     "react-native-screens": "~4.31.0",
     "react-native-svg": "15.16.0",
