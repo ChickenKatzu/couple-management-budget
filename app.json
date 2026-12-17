@@ -9,7 +9,6 @@
     "assetBundlePatterns": ["**/*"],
     "plugins": [
       [
-        "expo-splash-screen",
         {
           "backgroundColor": "#4A7C59",
           "image": "./assets/icon.png",
