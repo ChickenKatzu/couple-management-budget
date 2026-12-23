@@ -8,7 +8,6 @@ import {
   Modal,
   StyleSheet,
   Alert,
-  ActivityIndicator,
   ScrollView,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -16,7 +15,8 @@ import { colors, spacing, radius } from "../theme";
 import { useBudgets } from "../context/BudgetContext";
 import EnvelopePicker from "./EnvelopePicker";
 import CalculatorInput from "./CalculatorInput";
-import UserSwitcher from "./UserSwitcher"; // <-- TAMBAHKAN IMPORT INI
+import UserSwitcher from "./UserSwitcher";
+import LoadingModal from "./LoadingModal";
 import { getPeriodKey } from "../constants";
 import { useUser } from "../context/UserContext";
 import { useSettings } from "../context/SettingsContext";
@@ -57,7 +57,7 @@ export default function TransactionActionModal({
       amount: Number(amount),
       date,
       period,
-      pic: currentUser, // <-- Mengambil dari UserSwitcher
+      pic: currentUser,
       note: note.trim(),
     };
 
@@ -83,13 +83,13 @@ export default function TransactionActionModal({
     setIsLoading(true);
     try {
       await recordTransaction(txData);
+      setIsLoading(false);
       Alert.alert("Berhasil", "Transaksi tersimpan", [
         { text: "OK", onPress: onClose },
       ]);
     } catch (e) {
-      Alert.alert("Gagal", e.message);
-    } finally {
       setIsLoading(false);
+      Alert.alert("Gagal", e.message);
     }
   };
 
@@ -110,7 +110,6 @@ export default function TransactionActionModal({
           </View>
 
           <ScrollView>
-            {/* TAMBAHKAN USER SWITCHER DI SINI */}
             <UserSwitcher />
 
             {actionType === "Alokasi" && (
@@ -176,15 +175,15 @@ export default function TransactionActionModal({
               onPress={handleSave}
               disabled={isLoading}
             >
-              {isLoading ? (
-                <ActivityIndicator color="#fff" />
-              ) : (
-                <Text style={styles.btnText}>Simpan</Text>
-              )}
+              <Text style={styles.btnText}>Simpan</Text>
             </TouchableOpacity>
           </ScrollView>
         </View>
       </View>
+      <LoadingModal
+        visible={isLoading}
+        message={`Menyimpan ${actionType}...`}
+      />
     </Modal>
   );
 }

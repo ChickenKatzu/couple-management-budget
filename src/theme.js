@@ -18,3 +18,8 @@ export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24 };
 export const radius = { sm: 8, md: 12, lg: 16, xl: 24 };
 
 export const formatRp = (n) => "Rp " + Number(n || 0).toLocaleString("id-ID");
+
+export const formatRpPrivacy = (n, isHidden) => {
+  if (isHidden) return "Rp ••••••";
+  return formatRp(n);
+};

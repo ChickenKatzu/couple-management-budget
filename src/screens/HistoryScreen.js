@@ -12,13 +12,14 @@ import {
 import Card from "../components/Card";
 import TransactionItem from "../components/TransactionItem";
 import PeriodSelector from "../components/PeriodSelector";
+import EyeButton from "../components/EyeButton";
 import { colors, spacing, radius } from "../theme";
 import { getPeriodKey, buildPeriods } from "../constants";
 import { useBudgets } from "../context/BudgetContext";
 import { useSettings } from "../context/SettingsContext";
 
 export default function HistoryScreen() {
-  const { transactions, deleteTransaction } = useBudgets(); // <-- Ambil dari context
+  const { transactions, deleteTransaction } = useBudgets();
   const { tglGajiIstri } = useSettings();
   const [filterPic, setFilterPic] = useState("Semua");
   const [period, setPeriod] = useState(
@@ -64,7 +65,11 @@ export default function HistoryScreen() {
         />
       }
     >
-      <Text style={styles.title}>Riwayat Transaksi</Text>
+      <View style={styles.headerRow}>
+        <Text style={styles.title}>Riwayat Transaksi</Text>
+        <EyeButton size={22} color={colors.text} />
+      </View>
+
       <Text style={styles.label}>Pilih Siklus Bulan</Text>
       <PeriodSelector
         currentPeriod={period}
@@ -109,12 +114,13 @@ export default function HistoryScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
-  title: {
-    fontSize: 20,
-    fontWeight: "800",
-    color: colors.text,
+  headerRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     marginBottom: spacing.md,
   },
+  title: { fontSize: 20, fontWeight: "800", color: colors.text },
   label: {
     fontSize: 12,
     color: colors.textMuted,

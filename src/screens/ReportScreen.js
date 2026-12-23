@@ -19,9 +19,11 @@ import { Ionicons } from "@expo/vector-icons";
 
 import Card from "../components/Card";
 import PeriodSelector from "../components/PeriodSelector";
-import { colors, spacing, radius, formatRp } from "../theme";
+import EyeButton from "../components/EyeButton";
+import { colors, spacing, radius, formatRpPrivacy } from "../theme";
 import { useBudgets } from "../context/BudgetContext";
 import { useSettings } from "../context/SettingsContext";
+import { usePrivacy } from "../context/PrivacyContext";
 import { getPeriodKey, buildPeriods } from "../constants";
 
 const screenWidth = Dimensions.get("window").width;
@@ -30,6 +32,7 @@ export default function ReportScreen() {
   const { budgets, transactions, calculateEnvelopeBalance, labelOf } =
     useBudgets();
   const { tglGajiIstri } = useSettings();
+  const { isHidden } = usePrivacy();
   const [period, setPeriod] = useState(
     getPeriodKey(new Date().toISOString(), tglGajiIstri),
   );
@@ -42,10 +45,8 @@ export default function ReportScreen() {
     setTimeout(() => setRefreshing(false), 1000);
   }, []);
 
-  // Filter transaksi berdasarkan periode
   const periodTxs = transactions.filter((t) => t.period === period);
 
-  // Data Pie: distribusi saldo antar kantong saat ini (bukan per periode)
   const pieData = useMemo(() => {
     const colorsList = [
       "#0F766E",
@@ -72,11 +73,9 @@ export default function ReportScreen() {
       .filter((x) => x !== null);
   }, [budgets, calculateEnvelopeBalance]);
 
-  // Fungsi Export Excel (hanya transaksi pada periode terpilih)
   const handleExportExcel = async () => {
     if (periodTxs.length === 0)
       return Alert.alert("Belum ada data untuk di-export di periode ini");
-
     setIsExporting(true);
     try {
       const dataToExport = periodTxs.map((t) => ({
@@ -88,15 +87,12 @@ export default function ReportScreen() {
         Keterangan: t.note || "",
         PIC: t.pic || "-",
       }));
-
       const ws = XLSX.utils.json_to_sheet(dataToExport);
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, "Transaksi");
-
       const wbout = XLSX.write(wb, { type: "base64", bookType: "xlsx" });
       const file = new File(Paths.cache, `Laporan_${period}.xlsx`);
       file.write(wbout, { encoding: "base64" });
-
       if (await Sharing.isAvailableAsync()) {
         await Sharing.shareAsync(file.uri, {
           mimeType:
@@ -125,7 +121,10 @@ export default function ReportScreen() {
         />
       }
     >
-      <Text style={styles.title}>Laporan & Analitik</Text>
+      <View style={styles.headerRow}>
+        <Text style={styles.title}>Laporan & Analitik</Text>
+        <EyeButton size={22} color={colors.text} />
+      </View>
 
       <Text style={styles.label}>Pilih Siklus Bulan</Text>
       <PeriodSelector
@@ -175,7 +174,7 @@ export default function ReportScreen() {
                 },
               ]}
             >
-              {formatRp(tx.amount)}
+              {formatRpPrivacy(tx.amount, isHidden)}
             </Text>
           </View>
         </Card>
@@ -212,12 +211,13 @@ const chartConfig = {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
-  title: {
-    fontSize: 20,
-    fontWeight: "800",
-    color: colors.text,
-    marginBottom: spacing.lg,
+  headerRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: spacing.md,
   },
+  title: { fontSize: 20, fontWeight: "800", color: colors.text },
   label: {
     fontSize: 12,
     color: colors.textMuted,
