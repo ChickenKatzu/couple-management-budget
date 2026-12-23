@@ -1,7 +1,6 @@
 node_modules/
 .expo/
 dist/
-web-build/
 npm-debug.*
 *.jks
 *.p8
@@ -9,14 +8,10 @@ npm-debug.*
 *.key
 *.mobileprovision
 *.orig.*
-.env
-.env.*
-!.env.example
-google-services.json
-GoogleService-Info.plist
+web-build/
 src/firebase.js
+* copy.js
+* copy.json
+cek-upload/
 src/components/firebase.js
 eas.json
-cek-upload/
-*copy.js
-*copy.json
