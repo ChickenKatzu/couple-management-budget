@@ -25,7 +25,7 @@ import { collection, getDocs, writeBatch, doc } from "firebase/firestore";
 
 const SETUP_GUIDE_URL =
   "https://docs.google.com/document/d/1v006AqDAA3IHPTgtuTnPNxUFXvFjIe41ToFfGJKdk5k/edit?usp=drive_link";
-const TRAKTEER_URL = "https://trakteer.id/USERNAME_KAMU"; // <-- GANTI DENGAN LINK TRAKTEER KAMU
+const TRAKTEER_URL = "https://teer.id/kulitehnolegi"; // <-- GANTI DENGAN LINK TRAKTEER KAMU
 
 export default function SettingsScreen({ navigation }) {
   const { tglGajiIstri, tglGajiSuami, saveSettings } = useSettings();
