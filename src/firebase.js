@@ -81,3 +81,11 @@ export async function ensureFirebaseInitialized() {
 
   return false;
 }
+
+export function getDb() {
+  if (!db)
+    throw new Error(
+      "Firebase belum diinisialisasi. Panggil ensureFirebaseInitialized() terlebih dahulu.",
+    );
+  return db;
+}

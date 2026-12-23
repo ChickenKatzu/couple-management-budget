@@ -8,13 +8,13 @@ import {
   Modal,
   StyleSheet,
   Alert,
-  ActivityIndicator,
   ScrollView,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, spacing, radius, formatRp } from "../theme";
 import { useBudgets } from "../context/BudgetContext";
 import CalculatorInput from "./CalculatorInput";
+import LoadingModal from "./LoadingModal";
 import { getPeriodKey } from "../constants";
 import { useUser } from "../context/UserContext";
 import { useSettings } from "../context/SettingsContext";
@@ -58,13 +58,13 @@ export default function RefundModal({ visible, onClose, posKey, posLabel }) {
         pic: currentUser,
         note: note.trim() || "Refund ke Kas Utama",
       });
+      setIsLoading(false);
       Alert.alert("Berhasil", "Dana dikembalikan ke Kas Utama", [
         { text: "OK", onPress: onClose },
       ]);
     } catch (e) {
-      Alert.alert("Gagal", e.message);
-    } finally {
       setIsLoading(false);
+      Alert.alert("Gagal", e.message);
     }
   };
 
@@ -109,15 +109,12 @@ export default function RefundModal({ visible, onClose, posKey, posLabel }) {
               onPress={handleRefund}
               disabled={isLoading}
             >
-              {isLoading ? (
-                <ActivityIndicator color="#fff" />
-              ) : (
-                <Text style={styles.btnText}>Refund ke Kas Utama</Text>
-              )}
+              <Text style={styles.btnText}>Refund ke Kas Utama</Text>
             </TouchableOpacity>
           </ScrollView>
         </View>
       </View>
+      <LoadingModal visible={isLoading} message="Mengembalikan dana..." />
     </Modal>
   );
 }

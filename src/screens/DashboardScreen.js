@@ -18,6 +18,7 @@ import { getPeriodKey, buildPeriods } from "../constants";
 import { useBudgets } from "../context/BudgetContext";
 import { useSettings } from "../context/SettingsContext";
 import { usePrivacy } from "../context/PrivacyContext";
+import { useLoans } from "../context/LoanContext";
 
 export default function DashboardScreen({ navigation }) {
   const { tglGajiIstri } = useSettings();
@@ -30,6 +31,17 @@ export default function DashboardScreen({ navigation }) {
     totalEnvelopeBalance,
     calculateEnvelopeBalance,
   } = useBudgets();
+
+  // Loans
+  const { loans } = useLoans();
+  const totalCicilanBulanIni = loans.reduce((sum, loan) => {
+    const currentPhase = loan.phases.find(
+      (p) =>
+        loan.paidMonths + 1 >= p.startMonth &&
+        loan.paidMonths + 1 <= p.endMonth,
+    );
+    return sum + (currentPhase ? currentPhase.monthlyAmount : 0);
+  }, 0);
 
   const [refreshing, setRefreshing] = useState(false);
   const [period, setPeriod] = useState(
@@ -114,6 +126,10 @@ export default function DashboardScreen({ navigation }) {
             </Text>
           </View>
         ))}
+        <Text style={styles.sectionTitle}>Cicilan Bulan Ini</Text>
+        <Text style={{ fontSize: 18, fontWeight: "800", color: colors.danger }}>
+          {formatRpPrivacy(totalCicilanBulanIni, isHidden)}
+        </Text>
       </Card>
 
       <Text style={styles.sectionTitle}>

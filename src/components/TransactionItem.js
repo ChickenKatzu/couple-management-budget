@@ -1,17 +1,19 @@
 // src/components/TransactionItem.js
 import React from "react";
 import { View, Text, StyleSheet, TouchableOpacity } from "react-native";
-import { colors, spacing, formatRp } from "../theme";
+import { colors, spacing, formatRpPrivacy } from "../theme";
 import { useBudgets } from "../context/BudgetContext";
+import { usePrivacy } from "../context/PrivacyContext";
 
 export default function TransactionItem({ tx, onDelete }) {
   const { labelOf } = useBudgets();
+  const { isHidden } = usePrivacy();
 
   const colorOf = (type) => {
     if (type === "Pemasukan") return colors.income;
     if (type === "Alokasi") return colors.primary;
     if (type === "Transfer") return colors.warning;
-    return colors.danger; // Pengeluaran
+    return colors.danger;
   };
 
   const signOf = (type) => {
@@ -30,7 +32,7 @@ export default function TransactionItem({ tx, onDelete }) {
         <View style={[styles.dot, { backgroundColor: colorOf(tx.type) }]} />
         <View style={{ flex: 1 }}>
           <Text style={styles.title} numberOfLines={1}>
-            {tx.type} · {formatRp(tx.amount)}
+            {tx.type} · {formatRpPrivacy(tx.amount, isHidden)}
           </Text>
           <Text style={styles.sub} numberOfLines={1}>
             {tx.type === "Pemasukan"
@@ -46,7 +48,7 @@ export default function TransactionItem({ tx, onDelete }) {
       </View>
       <View style={{ alignItems: "flex-end" }}>
         <Text style={[styles.amount, { color: colorOf(tx.type) }]}>
-          {signOf(tx.type)} {formatRp(tx.amount)}
+          {signOf(tx.type)} {formatRpPrivacy(tx.amount, isHidden)}
         </Text>
         {onDelete && (
           <TouchableOpacity onPress={() => onDelete(tx.id)}>

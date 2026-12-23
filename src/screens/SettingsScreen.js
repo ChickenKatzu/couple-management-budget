@@ -9,22 +9,23 @@ import {
   Alert,
   ScrollView,
   Linking,
-} from "react-native"; // <-- TAMBAH Linking
+} from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, spacing, radius } from "../theme";
 import { useSettings } from "../context/SettingsContext";
 import { useBudgets } from "../context/BudgetContext";
+import LoadingModal from "../components/LoadingModal";
 import {
   getSavedFirebaseConfig,
   saveFirebaseConfig,
   clearFirebaseConfig,
+  db,
 } from "../firebase";
-import { db } from "../firebase";
 import { collection, getDocs, writeBatch, doc } from "firebase/firestore";
 
-// GANTI DENGAN LINK GOOGLE DRIVE / DOCS KAMU
 const SETUP_GUIDE_URL =
   "https://docs.google.com/document/d/1v006AqDAA3IHPTgtuTnPNxUFXvFjIe41ToFfGJKdk5k/edit?usp=drive_link";
+const TRAKTEER_URL = "https://trakteer.id/USERNAME_KAMU"; // <-- GANTI DENGAN LINK TRAKTEER KAMU
 
 export default function SettingsScreen({ navigation }) {
   const { tglGajiIstri, tglGajiSuami, saveSettings } = useSettings();
@@ -115,11 +116,11 @@ export default function SettingsScreen({ navigation }) {
               iSnap.forEach((doc) => batch.delete(doc.ref));
               batch.delete(doc(db, "main_cash", "balance"));
               await batch.commit();
+              setIsResetting(false);
               Alert.alert("Berhasil", "Semua data telah direset.");
             } catch (e) {
-              Alert.alert("Gagal", e.message);
-            } finally {
               setIsResetting(false);
+              Alert.alert("Gagal", e.message);
             }
           },
         },
@@ -127,203 +128,229 @@ export default function SettingsScreen({ navigation }) {
     );
   };
 
-  // Fungsi untuk membuka link panduan
   const handleOpenGuide = async () => {
     try {
       const supported = await Linking.canOpenURL(SETUP_GUIDE_URL);
-      if (supported) {
-        await Linking.openURL(SETUP_GUIDE_URL);
-      } else {
-        Alert.alert("Error", "Tidak dapat membuka URL tersebut.");
-      }
+      if (supported) await Linking.openURL(SETUP_GUIDE_URL);
+      else Alert.alert("Error", "Tidak dapat membuka URL tersebut.");
     } catch (error) {
       Alert.alert("Error", "Gagal membuka panduan: " + error.message);
     }
   };
 
+  // --- FUNGSI BARU: BUKA TRAKTEER ---
+  const handleOpenTrakteer = async () => {
+    try {
+      const supported = await Linking.canOpenURL(TRAKTEER_URL);
+      if (supported) await Linking.openURL(TRAKTEER_URL);
+      else Alert.alert("Error", "Tidak dapat membuka URL Trakteer.");
+    } catch (error) {
+      Alert.alert("Error", "Gagal membuka Trakteer: " + error.message);
+    }
+  };
+
   return (
-    <ScrollView
-      style={styles.container}
-      contentContainerStyle={{ padding: spacing.lg }}
-    >
-      <Text style={styles.sectionTitle}>Menu Keuangan</Text>
-
-      <TouchableOpacity
-        style={styles.menuItem}
-        onPress={() => navigation.navigate("PosAnggaran")}
+    <>
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={{ padding: spacing.lg }}
       >
-        <View style={styles.menuIcon}>
-          <Ionicons name="pie-chart" size={20} color={colors.primary} />
-        </View>
-        <Text style={styles.menuText}>Pos Anggaran</Text>
-        <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
-      </TouchableOpacity>
+        <Text style={styles.sectionTitle}>Menu Keuangan</Text>
 
-      <TouchableOpacity
-        style={styles.menuItem}
-        onPress={() => navigation.navigate("KelolaPos")}
-      >
-        <View style={styles.menuIcon}>
-          <Ionicons name="settings" size={20} color={colors.primary} />
-        </View>
-        <Text style={styles.menuText}>Kelola Kantong</Text>
-        <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
-      </TouchableOpacity>
-
-      <TouchableOpacity
-        style={styles.menuItem}
-        onPress={() => navigation.navigate("AlurGaji")}
-      >
-        <View style={styles.menuIcon}>
-          <Ionicons name="wallet" size={20} color={colors.primary} />
-        </View>
-        <Text style={styles.menuText}>Alur Pembagian Gaji</Text>
-        <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
-      </TouchableOpacity>
-
-      <Text style={[styles.sectionTitle, { marginTop: spacing.xl }]}>
-        Siklus Tanggal Gaji
-      </Text>
-      <Text style={styles.sub}>
-        Ubah tanggal ini jika kamu pindah kerja atau gajian di tanggal berbeda.
-      </Text>
-
-      <View style={styles.card}>
-        <Text style={styles.label}>Tanggal Gaji Istri (1-31)</Text>
-        <TextInput
-          style={styles.input}
-          keyboardType="numeric"
-          value={istri}
-          onChangeText={setIstri}
-          placeholder="25"
-        />
-        <Text style={[styles.label, { marginTop: 16 }]}>
-          Tanggal Gaji Suami (1-31)
-        </Text>
-        <TextInput
-          style={styles.input}
-          keyboardType="numeric"
-          value={suami}
-          onChangeText={setSuami}
-          placeholder="5"
-        />
-        <TouchableOpacity style={styles.btn} onPress={handleSave}>
-          <Text style={styles.btnText}>Simpan Pengaturan</Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* KONFIGURASI FIREBASE */}
-      <Text style={[styles.sectionTitle, { marginTop: spacing.xl }]}>
-        Konfigurasi Firebase
-      </Text>
-      <Text style={styles.sub}>
-        Masukkan konfigurasi Firebase milikmu sendiri.
-      </Text>
-
-      {/* TOMBOL PANDUAN FIREBASE */}
-      <TouchableOpacity style={styles.menuItem} onPress={handleOpenGuide}>
-        <View style={[styles.menuIcon, { backgroundColor: "#E0F2FE" }]}>
-          <Ionicons name="book" size={20} color="#0284C7" />
-        </View>
-        <Text style={[styles.menuText, { color: "#0284C7" }]}>
-          Buka Panduan Setup Firebase
-        </Text>
-        <Ionicons name="open-outline" size={20} color="#0284C7" />
-      </TouchableOpacity>
-
-      <TouchableOpacity
-        style={styles.menuItem}
-        onPress={() => setShowFbForm(!showFbForm)}
-      >
-        <View style={styles.menuIcon}>
-          <Ionicons name="cloud" size={20} color={colors.primary} />
-        </View>
-        <Text style={styles.menuText}>
-          {showFbForm ? "Sembunyikan Form" : "Atur Firebase"}
-        </Text>
-        <Ionicons
-          name={showFbForm ? "chevron-up" : "chevron-down"}
-          size={20}
-          color={colors.textMuted}
-        />
-      </TouchableOpacity>
-
-      {showFbForm && (
-        <View style={styles.card}>
-          <Text style={styles.label}>API Key</Text>
-          <TextInput
-            style={styles.input}
-            value={fbConfig.apiKey}
-            onChangeText={(v) => setFbConfig({ ...fbConfig, apiKey: v })}
-            placeholder="AIza..."
-          />
-          <Text style={styles.label}>Auth Domain</Text>
-          <TextInput
-            style={styles.input}
-            value={fbConfig.authDomain}
-            onChangeText={(v) => setFbConfig({ ...fbConfig, authDomain: v })}
-            placeholder="project.firebaseapp.com"
-          />
-          <Text style={styles.label}>Project ID</Text>
-          <TextInput
-            style={styles.input}
-            value={fbConfig.projectId}
-            onChangeText={(v) => setFbConfig({ ...fbConfig, projectId: v })}
-            placeholder="project-id"
-          />
-          <Text style={styles.label}>Storage Bucket</Text>
-          <TextInput
-            style={styles.input}
-            value={fbConfig.storageBucket}
-            onChangeText={(v) => setFbConfig({ ...fbConfig, storageBucket: v })}
-            placeholder="project.appspot.com"
-          />
-          <Text style={styles.label}>Messaging Sender ID</Text>
-          <TextInput
-            style={styles.input}
-            value={fbConfig.messagingSenderId}
-            onChangeText={(v) =>
-              setFbConfig({ ...fbConfig, messagingSenderId: v })
-            }
-            placeholder="123456789"
-          />
-          <Text style={styles.label}>App ID</Text>
-          <TextInput
-            style={styles.input}
-            value={fbConfig.appId}
-            onChangeText={(v) => setFbConfig({ ...fbConfig, appId: v })}
-            placeholder="1:123:web:abc"
-          />
-
-          <View style={styles.formRow}>
-            <TouchableOpacity
-              style={[styles.formBtn, styles.formBtnGhost]}
-              onPress={handleClearFirebase}
-            >
-              <Text style={styles.formBtnGhostText}>Reset</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.formBtn}
-              onPress={handleSaveFirebase}
-            >
-              <Text style={styles.formBtnText}>Simpan</Text>
-            </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.menuItem}
+          onPress={() => navigation.navigate("PosAnggaran")}
+        >
+          <View style={styles.menuIcon}>
+            <Ionicons name="pie-chart" size={20} color={colors.primary} />
           </View>
-        </View>
-      )}
+          <Text style={styles.menuText}>Pos Anggaran</Text>
+          <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
+        </TouchableOpacity>
 
-      <Text style={[styles.sectionTitle, { marginTop: spacing.xl }]}>
-        Zona Berbahaya
-      </Text>
-      <TouchableOpacity
-        style={styles.resetBtn}
-        onPress={handleResetData}
-        disabled={isResetting}
-      >
-        <Ionicons name="warning" size={20} color="#fff" />
-        <Text style={styles.resetBtnText}>Reset Semua Data</Text>
-      </TouchableOpacity>
-    </ScrollView>
+        <TouchableOpacity
+          style={styles.menuItem}
+          onPress={() => navigation.navigate("KelolaPos")}
+        >
+          <View style={styles.menuIcon}>
+            <Ionicons name="settings" size={20} color={colors.primary} />
+          </View>
+          <Text style={styles.menuText}>Kelola Kantong</Text>
+          <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.menuItem}
+          onPress={() => navigation.navigate("AlurGaji")}
+        >
+          <View style={styles.menuIcon}>
+            <Ionicons name="wallet" size={20} color={colors.primary} />
+          </View>
+          <Text style={styles.menuText}>Alur Pembagian Gaji</Text>
+          <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
+        </TouchableOpacity>
+
+        <Text style={[styles.sectionTitle, { marginTop: spacing.xl }]}>
+          Siklus Tanggal Gaji
+        </Text>
+        <Text style={styles.sub}>
+          Ubah tanggal ini jika kamu pindah kerja atau gajian di tanggal
+          berbeda.
+        </Text>
+
+        <View style={styles.card}>
+          <Text style={styles.label}>Tanggal Gaji Istri (1-31)</Text>
+          <TextInput
+            style={styles.input}
+            keyboardType="numeric"
+            value={istri}
+            onChangeText={setIstri}
+            placeholder="25"
+          />
+          <Text style={[styles.label, { marginTop: 16 }]}>
+            Tanggal Gaji Suami (1-31)
+          </Text>
+          <TextInput
+            style={styles.input}
+            keyboardType="numeric"
+            value={suami}
+            onChangeText={setSuami}
+            placeholder="5"
+          />
+          <TouchableOpacity style={styles.btn} onPress={handleSave}>
+            <Text style={styles.btnText}>Simpan Pengaturan</Text>
+          </TouchableOpacity>
+        </View>
+
+        <Text style={[styles.sectionTitle, { marginTop: spacing.xl }]}>
+          Konfigurasi Firebase
+        </Text>
+        <Text style={styles.sub}>
+          Masukkan konfigurasi Firebase milikmu sendiri.
+        </Text>
+
+        <TouchableOpacity style={styles.menuItem} onPress={handleOpenGuide}>
+          <View style={[styles.menuIcon, { backgroundColor: "#E0F2FE" }]}>
+            <Ionicons name="book" size={20} color="#0284C7" />
+          </View>
+          <Text style={[styles.menuText, { color: "#0284C7" }]}>
+            Buka Panduan Setup Firebase
+          </Text>
+          <Ionicons name="open-outline" size={20} color="#0284C7" />
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.menuItem}
+          onPress={() => setShowFbForm(!showFbForm)}
+        >
+          <View style={styles.menuIcon}>
+            <Ionicons name="cloud" size={20} color={colors.primary} />
+          </View>
+          <Text style={styles.menuText}>
+            {showFbForm ? "Sembunyikan Form" : "Atur Firebase"}
+          </Text>
+          <Ionicons
+            name={showFbForm ? "chevron-up" : "chevron-down"}
+            size={20}
+            color={colors.textMuted}
+          />
+        </TouchableOpacity>
+
+        {showFbForm && (
+          <View style={styles.card}>
+            <Text style={styles.label}>API Key</Text>
+            <TextInput
+              style={styles.input}
+              value={fbConfig.apiKey}
+              onChangeText={(v) => setFbConfig({ ...fbConfig, apiKey: v })}
+              placeholder="AIza..."
+            />
+            <Text style={styles.label}>Auth Domain</Text>
+            <TextInput
+              style={styles.input}
+              value={fbConfig.authDomain}
+              onChangeText={(v) => setFbConfig({ ...fbConfig, authDomain: v })}
+              placeholder="project.firebaseapp.com"
+            />
+            <Text style={styles.label}>Project ID</Text>
+            <TextInput
+              style={styles.input}
+              value={fbConfig.projectId}
+              onChangeText={(v) => setFbConfig({ ...fbConfig, projectId: v })}
+              placeholder="project-id"
+            />
+            <Text style={styles.label}>Storage Bucket</Text>
+            <TextInput
+              style={styles.input}
+              value={fbConfig.storageBucket}
+              onChangeText={(v) =>
+                setFbConfig({ ...fbConfig, storageBucket: v })
+              }
+              placeholder="project.appspot.com"
+            />
+            <Text style={styles.label}>Messaging Sender ID</Text>
+            <TextInput
+              style={styles.input}
+              value={fbConfig.messagingSenderId}
+              onChangeText={(v) =>
+                setFbConfig({ ...fbConfig, messagingSenderId: v })
+              }
+              placeholder="123456789"
+            />
+            <Text style={styles.label}>App ID</Text>
+            <TextInput
+              style={styles.input}
+              value={fbConfig.appId}
+              onChangeText={(v) => setFbConfig({ ...fbConfig, appId: v })}
+              placeholder="1:123:web:abc"
+            />
+
+            <View style={styles.formRow}>
+              <TouchableOpacity
+                style={[styles.formBtn, styles.formBtnGhost]}
+                onPress={handleClearFirebase}
+              >
+                <Text style={styles.formBtnGhostText}>Reset</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.formBtn}
+                onPress={handleSaveFirebase}
+              >
+                <Text style={styles.formBtnText}>Simpan</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        )}
+
+        {/* TOMBOL TRAKTEER */}
+        <Text style={[styles.sectionTitle, { marginTop: spacing.xl }]}>
+          Dukung Pengembang
+        </Text>
+        <TouchableOpacity style={styles.menuItem} onPress={handleOpenTrakteer}>
+          <View style={[styles.menuIcon, { backgroundColor: "#FEF3C7" }]}>
+            <Ionicons name="cafe" size={20} color="#D97706" />
+          </View>
+          <Text style={[styles.menuText, { color: "#D97706" }]}>
+            Traktir Kopi via Trakteer
+          </Text>
+          <Ionicons name="open-outline" size={20} color="#D97706" />
+        </TouchableOpacity>
+
+        <Text style={[styles.sectionTitle, { marginTop: spacing.xl }]}>
+          Zona Berbahaya
+        </Text>
+        <TouchableOpacity
+          style={styles.resetBtn}
+          onPress={handleResetData}
+          disabled={isResetting}
+        >
+          <Ionicons name="warning" size={20} color="#fff" />
+          <Text style={styles.resetBtnText}>Reset Semua Data</Text>
+        </TouchableOpacity>
+      </ScrollView>
+
+      <LoadingModal visible={isResetting} message="Mereset semua data..." />
+    </>
   );
 }
 
