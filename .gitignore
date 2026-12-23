@@ -9,7 +9,6 @@ npm-debug.*
 *.mobileprovision
 *.orig.*
 web-build/
-src/firebase.js
 * copy.js
 * copy.json
 cek-upload/
